@@ -4,6 +4,8 @@ FounderReach AI is a full-stack demo for discovering Indian technology startups,
 
 **Live demo:** [founderreach-ai-nujx.onrender.com](https://founderreach-ai-nujx.onrender.com/) (Render's free service may take time to wake up.)
 
+**GitHub:** [hemanthganiga/founderreach-ai](https://github.com/hemanthganiga/founderreach-ai)
+
 ## What works
 
 - Account signup/login and account-scoped profile, draft, and outreach records.
@@ -56,28 +58,60 @@ Captured from the built local application using a disposable synthetic candidate
 - PDF.js for in-browser PDF text extraction
 - bcryptjs and signed JWTs for account authentication
 
-## Run locally
+## Installation and local development
 
-Requires a current Node.js LTS release and npm. From the repository directory:
+Requires a current Node.js LTS release and npm. Clone the repository and install dependencies:
 
-```powershell
+```sh
+git clone https://github.com/hemanthganiga/founderreach-ai.git
+cd founderreach-ai
 npm install
 ```
 
-Copy `.env.example` to `.env` using your shell or file manager, then set a long, random `JWT_SECRET` before using accounts. No machine-specific paths are required. For local development, the API defaults to `http://localhost:4174`; Vite proxies `/api` requests to it. `FOUNDERREACH_DATA_DIR` selects a writable JSON storage directory; the default is the repository's ignored `data` folder.
+Create a local `.env` from `.env.example`.
+
+PowerShell:
+
+```powershell
+Copy-Item .env.example .env
+```
+
+macOS/Linux:
+
+```sh
+cp .env.example .env
+```
+
+Set a long, random `JWT_SECRET` before using accounts. Never commit `.env`. The example values are for local development; see the environment variable table below. No machine-specific paths are required.
 
 In separate terminals:
 
-```powershell
+```sh
 npm run dev:server
 npm run dev
 ```
 
 Open `http://localhost:5173`.
 
+### Environment variables
+
+| Variable | Purpose | Local example |
+| --- | --- | --- |
+| `NODE_ENV` | Runtime environment | `development` |
+| `PORT` | Express API port | `4174` |
+| `JWT_SECRET` | Signs authentication tokens; replace the placeholder with a long random secret | Set privately in `.env` |
+| `CORS_ORIGIN` | Allowed development frontend origin | `http://localhost:5173` |
+| `FOUNDERREACH_DATA_DIR` | Writable directory for the JSON database | `./data` |
+
+During local development Vite proxies `/api` to the Express API. The default JSON directory is the Git-ignored `data` folder.
+
+## Architecture
+
+The React/TypeScript single-page app calls the Express API. The API reads public startup and contact records from `STARTUPS.csv` and `FOUNDER_CONTACTS.csv`; authenticated profile, draft, and outreach records are stored in a JSON file under `FOUNDERREACH_DATA_DIR`. PDF.js extracts selectable text in the browser, so resume files are not uploaded to the API. The Render deployment serves the built app and API from one service.
+
 ## Validate
 
-```powershell
+```sh
 npm test
 npm run lint
 npm run build
@@ -85,7 +119,7 @@ npm run build
 
 For the full local browser workflow and screenshots, install Chromium once and run:
 
-```powershell
+```sh
 npx playwright install chromium
 npm run build
 npm run test:e2e
@@ -106,3 +140,5 @@ Passwords are hashed and private API records are scoped to the authenticated use
 The Render Blueprint is in [`render.yaml`](./render.yaml). Connect the repository in Render and deploy the Blueprint; it builds with `npm install --include=dev && npm run build` and starts with `npm start`. Render generates `JWT_SECRET`; the SPA uses same-origin `/api` requests, so no production API URL or CORS origin is required. The free service has ephemeral storage and is for demonstration only. For a paid Render service with a persistent disk, mount the disk (for example at `/var/data`) and set `FOUNDERREACH_DATA_DIR=/var/data`; JSON storage still is not safe for multi-instance production use. Do not use the free deployment to store real personal information.
 
 The current Render deployment was checked read-only after the contact directory was published: the landing page responded, and `GET /api/contacts` returned 12 records (one founder-direct, 11 company departments). No production account was created or changed during that check.
+
+The automated browser workflow is run locally with disposable accounts and synthetic data. A complete registration-to-outreach workflow has not been tested against the live production account; the production checks above were read-only.
