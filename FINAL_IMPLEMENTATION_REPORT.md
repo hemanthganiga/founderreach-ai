@@ -69,8 +69,9 @@ The existing application already had a React single-page interface, Express API,
 ## H. Deployment
 
 - Live URL: https://founderreach-ai-nujx.onrender.com/
-- Production status: the existing Render service was reachable, but its health response identified the older `local demo dataset` version. This work must not be described as deployed unless a subsequent live health check confirms the updated `STARTUPS.csv` version.
-- No production account was modified. Do not use the free service for real personal data because its filesystem is ephemeral.
+- Production status: deployed after the GitHub push. Read-only checks returned `{"status":"ok","dataSource":"STARTUPS.csv","startupCount":6}`; `GET /api/startups` returned all six source-linked records, and the landing page references the new production asset bundle.
+- Interactive production signup/login/workflow was not tested because no production account was to be created or modified. No production account was touched.
+- Do not use the free service for real personal data because its filesystem is ephemeral.
 - The application has a Render Blueprint in `render.yaml`. A persistent mounted disk requires a Render plan that supports one; even then, this JSON store is not suitable for concurrent production writes.
 
 ## I. GitHub
@@ -79,7 +80,7 @@ The existing application already had a React single-page interface, Express API,
 - Branch: `main`; remote: `origin`.
 - Baseline before these changes: `4f290c4` (`Include build tools in Render build`).
 - Intended commit message: `Complete FounderReach AI Proofr assignment`
-- Commit/push state: to be recorded after local commit and remote push attempt.
+- Implementation commit pushed to `main`: `ce86222bf2f712b11f480fcd277d223297e56839`.
 - Changes include application source, API, startup dataset, tests, documentation, Render/environment configuration, and screenshots. `.env` and local `data/` are excluded.
 
 ## J. Remaining limitations

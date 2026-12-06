@@ -36,7 +36,8 @@
 - [x] `npm audit` — 0 vulnerabilities reported.
 - [x] `git diff --check` — passed.
 - [x] Capture seven genuine local screenshots under `public/screenshots/`.
-- [ ] Test the updated production deployment after publishing; the live service was serving the older version at the last health check.
+- [x] Read-only production health and startup-list checks after publishing confirm the updated dataset is live.
+- [ ] Run the interactive workflow on production; no production account was created or modified.
 
 ## Remaining before real users
 
