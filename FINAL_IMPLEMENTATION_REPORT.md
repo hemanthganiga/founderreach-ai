@@ -76,8 +76,9 @@ The existing application already had a React single-page interface, Express API,
 ## H. Deployment
 
 - Live URL: https://founderreach-ai-nujx.onrender.com/
-- Before pushing this contact-directory update, the live health endpoint returned `{"status":"ok","dataSource":"STARTUPS.csv","startupCount":6}`. A read-only check of `/api/contacts` returned `200 text/html` rather than JSON, so the new contact API/UI were not yet deployed at that point.
+- After the push, Render serves the contact-directory update. Read-only production checks returned health `ok` with 6 startups; `GET /api/contacts` returned JSON with 12 records (1 founder-direct, 11 company departments), all publicly listed with unchecked domains and unverified mailboxes. The root page returned `200`, and its production JavaScript bundle contained the Email Discovery UI.
 - Interactive production signup/login/workflow was not tested because no production account was to be created or modified. No production account was touched.
+- No production email was sent.
 - Do not use the free service for real personal data because its filesystem is ephemeral.
 - The application has a Render Blueprint in `render.yaml`. A persistent mounted disk requires a Render plan that supports one; even then, this JSON store is not suitable for concurrent production writes.
 
@@ -87,8 +88,8 @@ The existing application already had a React single-page interface, Express API,
 - Branch: `main`; remote: `origin`.
 - Baseline before these changes: `4783c5a` (`Test email change and sign-in workflow`).
 - Intended commit message: `Complete FounderReach AI Proofr assignment`
-- Current contact-directory changes have passed local validation; commit and push are the remaining release steps.
-- Changes include application source, API, startup dataset, tests, documentation, Render/environment configuration, and screenshots. `.env` and local `data/` are excluded.
+- Contact-directory implementation pushed to `main`: `09aac44aeaadcb41116fb665b1d3ae2f75e93436`.
+- Changed files include `FOUNDER_CONTACTS.csv`, `STARTUPS.csv`, `server/contactDirectory.js`, `server/index.js`, `src/contactDirectory.ts`, `src/App.tsx`, `src/App.css`, `src/emailGenerator.ts`, contact/API/browser tests, documentation, and eight screenshots. `.env` and local `data/` were not included.
 
 ## J. Remaining limitations
 
