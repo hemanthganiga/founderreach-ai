@@ -9,7 +9,7 @@
     "dev:server": "node server/index.js",
     "start": "node server/index.js",
     "lint": "oxlint",
-    "test": "tsx --test tests/resumeText.test.ts tests/matching.test.ts tests/emailGenerator.test.ts tests/api.test.ts",
+    "test": "tsx --test tests/resumeText.test.ts tests/matching.test.ts tests/emailGenerator.test.ts tests/contactDirectory.test.ts tests/contactDirectoryValidation.test.ts tests/api.test.ts",
     "test:e2e": "tsx tests/browser.e2e.ts",
     "preview": "vite preview"
   },

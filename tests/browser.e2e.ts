@@ -138,7 +138,81 @@ async function main() {
     await page.getByRole('button', { name: 'Save changes' }).click()
     await page.getByText('Profile saved to your authenticated account.').waitFor()
 
-    await page.getByRole('button', { name: 'Discover' }).click()
+    await page.getByRole('button', { name: 'Email Discovery', exact: true }).click()
+    await page.getByRole('heading', { name: 'Publicly listed contacts' }).waitFor()
+    assert.equal(await page.locator('.contact-card').count(), 12)
+    const contactFilterOptions = await page.getByLabel('Filter contacts by type').locator('option').allTextContents()
+    for (const label of ['Founder direct', 'Careers', 'Partnership', 'General', 'Press', 'Customer', 'Vendor']) {
+      assert.ok(contactFilterOptions.includes(label), `missing contact filter ${label}`)
+    }
+    await page.screenshot({ path: path.join(screenshotDirectory, 'email-discovery.png'), fullPage: true })
+    await page.getByLabel('Filter contacts by type').selectOption({ label: 'Careers' })
+    assert.equal(await page.locator('.contact-card').count(), 5)
+    const qureCareersCard = page.locator('.contact-card').filter({ hasText: 'careers@qure.ai' })
+    await qureCareersCard.waitFor()
+    assert.match(await qureCareersCard.innerText(), /Company department/)
+    assert.doesNotMatch(await qureCareersCard.innerText(), /Founder direct/)
+    await qureCareersCard.getByRole('button', { name: 'Copy email careers@qure.ai' }).click()
+    assert.equal(await page.evaluate(() => navigator.clipboard.readText()), 'careers@qure.ai')
+    const careerDraftSaved = page.waitForResponse((response) =>
+      response.url().endsWith('/api/drafts') && response.request().method() === 'POST' && response.ok())
+    await qureCareersCard.getByRole('button', { name: 'Draft job application' }).click()
+    await page.getByRole('heading', { name: 'Review and edit draft' }).waitFor()
+    const routedDraftField = page.getByRole('textbox', { name: 'Editable email draft' })
+    assert.match(await routedDraftField.inputValue(), /Career opportunities at Qure\.ai/)
+    assert.match(await routedDraftField.inputValue(), /Qure\.ai hiring team/)
+    assert.doesNotMatch(await routedDraftField.inputValue(), /Pawan Kumar Chandana/)
+    await page.getByRole('button', { name: 'Save draft' }).click()
+    assert.equal((await careerDraftSaved).status(), 201)
+    await page.getByText('Draft saved to your authenticated account.').waitFor()
+
+    await page.getByRole('button', { name: 'Email Discovery', exact: true }).click()
+    await page.getByLabel('Filter contacts by type').selectOption({ label: 'Partnership' })
+    assert.equal(await page.locator('.contact-card').count(), 1)
+    const qurePartnershipCard = page.locator('.contact-card').filter({ hasText: 'partner@qure.ai' })
+    await qurePartnershipCard.getByRole('button', { name: 'Draft partnership email' }).click()
+    await page.getByRole('heading', { name: 'Review and edit draft' }).waitFor()
+    assert.match(await page.getByRole('textbox', { name: 'Editable email draft' }).inputValue(), /Partnership inquiry for Qure\.ai/)
+
+    await page.getByRole('button', { name: 'Email Discovery', exact: true }).click()
+    await page.getByLabel('Filter contacts by type').selectOption({ label: 'Founder direct' })
+    assert.equal(await page.locator('.contact-card').count(), 1)
+    const skyrootContactCard = page.locator('.contact-card').filter({ hasText: 'pawan@skyroot.in' })
+    assert.match(await skyrootContactCard.innerText(), /Founder direct/)
+    assert.match(await skyrootContactCard.innerText(), /mailbox unverified/)
+    assert.equal(await skyrootContactCard.getByRole('link', { name: /Open source/ }).getAttribute('href'),
+      'https://www.inspace.gov.in/sys_attachment.do?sys_id=9edfb79487451250d66165350cbb3529&sysparm_viewer_id=792313e387e1b550de76a8660cbb357e&sysparm_viewer_table=kb_knowledge')
+    const founderDraftSaved = page.waitForResponse((response) =>
+      response.url().endsWith('/api/drafts') && response.request().method() === 'POST' && response.ok())
+    await skyrootContactCard.getByRole('button', { name: 'Draft founder outreach' }).click()
+    await page.getByRole('heading', { name: 'Review and edit draft' }).waitFor()
+    assert.match(await page.getByRole('textbox', { name: 'Editable email draft' }).inputValue(), /Dear Pawan Kumar Chandana/)
+    await page.getByRole('button', { name: 'Save draft' }).click()
+    assert.equal((await founderDraftSaved).status(), 201)
+    await page.getByText('Draft saved to your authenticated account.').waitFor()
+
+    await page.getByRole('button', { name: 'Email Discovery', exact: true }).click()
+    await page.getByLabel('Filter contacts by type').selectOption({ label: 'Press' })
+    const pressContactCard = page.locator('.contact-card').filter({ hasText: 'press@sarvam.ai' })
+    await pressContactCard.waitFor()
+    assert.equal(await pressContactCard.getByRole('button', { name: /Draft/ }).count(), 0)
+    await page.getByLabel('Filter contacts by type').selectOption({ label: 'Recruitment contact' })
+    const atlanContactCard = page.locator('.contact-card').filter({ hasText: 'careers@atlan.com' })
+    await atlanContactCard.waitFor()
+    assert.match(await atlanContactCard.innerText(), /not confirmed as an application inbox/i)
+    assert.equal(await atlanContactCard.getByRole('link', { name: 'Visit Atlan careers' }).getAttribute('href'), 'https://atlan.com/careers/')
+    assert.equal(await atlanContactCard.getByRole('button', { name: /Draft/ }).count(), 0)
+    await page.getByLabel('Filter contacts by type').selectOption({ label: 'Careers' })
+    await page.getByPlaceholder('Search companies, contacts or email').fill('Pixxel')
+    assert.equal(await page.locator('.contact-card').count(), 2)
+    const pixxelSpaceCard = page.locator('.contact-card').filter({ has: page.getByText('join@pixxel.space', { exact: true }) })
+    const pixxelCoInCard = page.locator('.contact-card').filter({ has: page.getByText('join@pixxel.co.in', { exact: true }) })
+    assert.notEqual(
+      await pixxelSpaceCard.getByRole('link', { name: /Open source/ }).getAttribute('href'),
+      await pixxelCoInCard.getByRole('link', { name: /Open source/ }).getAttribute('href'),
+    )
+
+    await page.getByRole('button', { name: /^Discover\s+\d+$/ }).click()
     await page.getByRole('heading', { name: 'Explore opportunities' }).waitFor()
     await page.screenshot({ path: path.join(screenshotDirectory, 'startup-discovery.png'), fullPage: true })
     const discoveryCount = await page.locator('.company-card').count()
@@ -173,11 +247,11 @@ async function main() {
     await skyrootCard.getByRole('button', { name: 'Save startup' }).click()
 
     await skyrootCard.getByRole('button', { name: 'View & draft email' }).click()
-    await page.getByRole('heading', { name: 'Review personalised outreach' }).waitFor()
+    await page.getByRole('heading', { name: 'Review and edit draft' }).waitFor()
     await page.getByLabel('Tone').selectOption({ label: 'Warm' })
-    await page.getByRole('button', { name: 'Generate draft' }).click()
+    await page.getByRole('button', { name: 'Generate founder outreach' }).click()
     const draftField = page.getByRole('textbox', { name: 'Editable email draft' })
-    assert.match(await draftField.inputValue(), /Hi Pawan Kumar Chandana and Naga Bharath Daka/)
+    assert.match(await draftField.inputValue(), /Hi Pawan Kumar Chandana,/)
     await draftField.fill(`${await draftField.inputValue()}\n\nBrowser QA edit.`)
     await page.getByRole('button', { name: 'Copy draft' }).click()
     assert.match(await page.evaluate(() => navigator.clipboard.readText()), /Browser QA edit/)
@@ -185,7 +259,7 @@ async function main() {
     await page.getByText('Draft saved to your authenticated account.').waitFor()
     await page.screenshot({ path: path.join(screenshotDirectory, 'email-editor.png'), fullPage: true })
 
-    await page.getByRole('button', { name: 'Outreach' }).click()
+    await page.getByRole('button', { name: 'Outreach', exact: true }).click()
     await page.getByRole('heading', { name: 'Track your conversations' }).waitFor()
     const skyrootRow = page.locator('tr').filter({ hasText: 'Skyroot Aerospace' })
     await skyrootRow.waitFor()
@@ -205,7 +279,7 @@ async function main() {
 
     await page.reload({ waitUntil: 'networkidle' })
     await page.getByRole('heading', { name: 'Welcome, Asha' }).waitFor()
-    await page.getByRole('button', { name: 'Outreach' }).click()
+    await page.getByRole('button', { name: 'Outreach', exact: true }).click()
     const persistedRow = page.locator('tr').filter({ hasText: 'Skyroot Aerospace' })
     await persistedRow.waitFor()
     assert.equal(await persistedRow.getByRole('combobox').inputValue(), 'Contacted')
@@ -241,7 +315,7 @@ async function main() {
     await secondPage.getByLabel('Password').fill('TestPass123!')
     await secondPage.locator('.auth-form').getByRole('button', { name: 'Create account' }).click()
     await secondPage.getByRole('heading', { name: 'Welcome, Test' }).waitFor()
-    await secondPage.getByRole('button', { name: 'Outreach' }).click()
+    await secondPage.getByRole('button', { name: 'Outreach', exact: true }).click()
     await secondPage.getByText('Save a startup or save a draft to start tracking outreach.').waitFor()
     assert.equal(await secondPage.locator('tbody tr').count(), 0)
     await secondPage.getByRole('button', { name: 'Profile', exact: true }).click()
@@ -264,7 +338,7 @@ async function main() {
     assert.equal(loginResponse.status(), 200, await loginResponse.text())
     await secondPage.getByRole('button', { name: 'Dashboard', exact: true }).click()
     await secondPage.getByRole('heading', { name: 'Welcome, Test' }).waitFor()
-    await secondPage.getByRole('button', { name: 'Outreach' }).click()
+    await secondPage.getByRole('button', { name: 'Outreach', exact: true }).click()
     await secondPage.getByText('Save a startup or save a draft to start tracking outreach.').waitFor()
     await secondContext.close()
 
@@ -281,6 +355,7 @@ async function main() {
     console.log(JSON.stringify({
       passed: [
         'registration', 'PDF upload/extraction/review/save', 'startup search and filters',
+        'public contacts, filters, source links, copy action, and safe email routing',
         'matching explanation', 'founder source links', 'CSV export', 'save startup',
         'email generation/edit/copy/save', 'outreach status and follow-up date',
         'refresh persistence', 'second-account isolation', 'email change and login',
@@ -290,7 +365,7 @@ async function main() {
       backendLogs: capturedBackendLogs.trim(),
       mobileDimensions,
       screenshots: [
-        'dashboard.png', 'startup-discovery.png', 'match-results.png',
+        'dashboard.png', 'startup-discovery.png', 'email-discovery.png', 'match-results.png',
         'founder-profile-card.png', 'email-editor.png', 'outreach-tracker.png', 'mobile-analytics.png',
       ],
     }, null, 2))

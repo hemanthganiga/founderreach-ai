@@ -4,6 +4,12 @@
 
 `STARTUPS.csv` is the canonical startup dataset. It includes a company source URL, optional founder-specific source, contact availability, verification status, and last-checked date. Blank values mean the fact is not available in the current record; they are not inferred.
 
+`FOUNDER_CONTACTS.csv` is a separate, public-contact dataset. It currently has 12 company contacts: one founder-direct listing and 11 company department contacts. The department categories include careers, partnership, recruitment guidance, general, press, customer, and vendor. Department addresses are never represented as personal founder emails. Atlan's `careers@atlan.com` listing is explicitly identified as a recruitment-fraud reporting address; the UI directs applicants to Atlan's careers page instead.
+
+Each contact row stores a unique `contact_id`, a `company_id` that must exist in `STARTUPS.csv`, the address and classification, source URL and description, discovery and last-checked dates, publication/syntax/domain/mailbox statuses, founder-direct flag, and notes. The API validates required fields, supported statuses, HTTP(S) source links, dates, email syntax, contact/company consistency, and duplicate contact IDs or case-insensitive emails within a company. The two Pixxel addresses remain separate records because they are distinct listed aliases with distinct source URLs.
+
+All 12 rows are marked `publicly_listed`; all have `mailbox_unverified` and `domain_status=not_checked`. The format check is recorded as `syntax_checked`; it is not a DNS/MX or mailbox existence check. No address is marked mailbox-verified. Contact source links are displayed for users to inspect.
+
 The Express API stores account data in `founderreach.json` in the directory set by `FOUNDERREACH_DATA_DIR`. If unset, it uses the ignored local file `data/founderreach.json`:
 
 ```json
@@ -15,7 +21,7 @@ The Express API stores account data in `founderreach.json` in the directory set 
     { "id": "…", "userId": "…", "name": "…", "skills": [], "provenance": {}, "updatedAt": "…" }
   ],
   "drafts": [
-    { "id": "…", "userId": "…", "startupId": "…", "content": "…", "status": "Draft", "updatedAt": "…" }
+    { "id": "…", "userId": "…", "startupId": "…", "contactId": "…", "content": "…", "status": "Draft", "updatedAt": "…" }
   ],
   "outreach": [
     { "id": "…", "userId": "…", "startupId": "…", "status": "Saved", "nextFollowUpAt": "YYYY-MM-DD", "updatedAt": "…" }
@@ -39,11 +45,13 @@ ProfileListItem(id, profileId, category, value)
 Startup(id, name, website, industry, headquarters, foundedYear, stage,
         description, sourceUrl, lastCheckedAt, isDemo)
 Founder(id, startupId, name, role, profileUrl, sourceUrl, lastCheckedAt)
-FounderContact(id, founderId, email, status, verificationLevel,
-               sourceUrl, checkedAt)
+PublicContact(id, startupId, contactName, email, contactType, sourceUrl,
+              sourceDescription, discoveryDate, lastCheckedDate,
+              publicationStatus, syntaxStatus, domainStatus, mailboxStatus,
+              founderDirect, notes)
 MatchResult(id, userId, startupId, score, reasonsJson, createdAt)
-EmailDraft(id, userId, startupId, content, status, updatedAt)
+EmailDraft(id, userId, startupId, contactId, content, status, updatedAt)
 OutreachRecord(id, userId, startupId, status, updatedAt)
 ```
 
-The relational model is a proposal, not the current implementation. No founder email in the current CSV is marked as verified.
+The relational model is a proposal, not the current implementation. `FOUNDER_CONTACTS.csv` is the current public contact collection; it is not private account data. No mailbox is marked as verified.

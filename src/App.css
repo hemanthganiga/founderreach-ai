@@ -143,6 +143,27 @@
 .contact-research { display: flex; flex-direction: column; gap: 7px; margin: 14px 0; border-radius: 8px; background: #f7f8fb; padding: 12px; color: #667085; font-size: 10px; line-height: 1.5; }
 .contact-research p { margin: 0; }
 .contact-research small { color: #8a93a2; }
+.contact-discovery-note { margin: -12px 0 18px; color: #667085; font-size: 12px; line-height: 1.5; }
+.contact-filters { margin-bottom: 18px; }
+.contact-grid { align-items: stretch; }
+.contact-card { min-width: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); padding: 18px; box-shadow: 0 5px 16px rgba(24,32,51,.035); }
+.contact-card-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.contact-card-heading h2 { margin: 5px 0 0; color: #273044; font-size: 16px; }
+.contact-kind { flex: 0 0 auto; border-radius: 14px; padding: 5px 8px; font-size: 9px; font-weight: 750; }
+.contact-kind.founder { color: #287252; background: #eaf7f1; }
+.contact-kind.department { color: #5b55c8; background: #f0efff; }
+.contact-address { margin: 15px 0 12px; color: #273044; font-size: 14px; font-weight: 700; overflow-wrap: anywhere; }
+.contact-detail { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid #f0f2f6; padding: 8px 0; font-size: 10px; }
+.contact-detail span { color: #8a93a2; }
+.contact-detail strong { color: #535d70; text-align: right; overflow-wrap: anywhere; }
+.contact-source-description, .contact-notes, .contact-warning { color: #697386; font-size: 10px; line-height: 1.55; }
+.contact-warning { border-left: 3px solid #e4a449; background: #fff8e9; padding: 9px; }
+.contact-warning a { color: #514bd5; font-weight: 700; }
+.contact-source-row, .contact-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
+.contact-source-row { color: #8a93a2; font-size: 9px; }
+.contact-source-row a { display: inline-flex; align-items: center; gap: 4px; color: #514bd5; font-weight: 700; }
+.contact-actions { flex-wrap: wrap; border-top: 1px solid #f0f2f6; padding-top: 12px; }
+.contact-actions .secondary-button, .contact-actions .primary-button { height: 34px; padding: 0 10px; font-size: 10px; }
 .editor-footer > div { display: flex; align-items: center; gap: 8px; }
 .test-send-note { margin: 0 18px 12px; }
 .status-tabs { overflow-x: auto; }

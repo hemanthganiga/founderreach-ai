@@ -4,7 +4,7 @@
 
 Candidates can enter a profile manually or select a PDF resume. PDF.js extracts selectable text in the browser; conservative rules suggest fields such as name, email, phone, education, skills, projects, and explicitly labelled roles or employers. Suggestions are marked as resume-derived and require review. The parser does not perform OCR or infer missing experience.
 
-The application loads its startup records from [`STARTUPS.csv`](./STARTUPS.csv), ranks them with explainable rules, displays available founder and source information, and generates an editable draft. Drafts are templates populated only with the candidate's saved fields and known company information. There is no generative AI API. Email is never sent by the application. The test-email action opens the candidate's mail application addressed only to their account email, which is not independently verified by this prototype.
+The application loads its startup records from [`STARTUPS.csv`](./STARTUPS.csv) and separately loads contact records from [`FOUNDER_CONTACTS.csv`](./FOUNDER_CONTACTS.csv). It ranks startups with explainable rules, displays sourced contact information and evidence status, and generates an editable draft only for eligible contact types. Drafts are templates populated only with the candidate's saved fields and known company information. There is no generative AI API. Email is never sent by the application. The test-email action opens the candidate's mail application addressed only to their account email, which is not independently verified by this prototype.
 
 ## Startup and founder sourcing
 
@@ -21,9 +21,13 @@ Each row has a last-checked date. Founder names and individual profiles are incl
 
 ## Contact discovery and verification
 
-No public founder email is currently included. The UI distinguishes contact availability and verification status; a blank address is not a discovered contact. The application does not guess email patterns, scrape profiles, bypass access controls, or perform SMTP/mailbox checks.
+The current contact file contains 12 public contact entries across the six startups: one founder-direct address for Pawan Kumar Chandana at Skyroot Aerospace, and 11 company department addresses. The founder address is labeled `founder_direct`; careers, partnership, recruitment guidance, general, press, customer, and vendor addresses remain separate company contacts. The UI clearly distinguishes those two categories and permits draft generation only for founder-direct, careers, and partnership records. The Atlan recruitment-reporting address is not treated as an application inbox; the interface links to Atlan's careers page. Pixxel's two separately sourced aliases are retained as separate records.
 
-A future manual research workflow should use official company contact pages, publicly published professional details, and source URLs for each claim. Verification should be recorded as separate evidence levels: syntax checked, domain/MX checked, mailbox verification unavailable, publicly confirmed, or unknown. An MX record only establishes that a domain accepts mail routing; it does not prove a specific mailbox exists. No verification level should be claimed without recording the method, source, and check date.
+The addresses and sources were supplied for this project and are recorded with their source URL, description, and check date. The exact address was not independently visible in extracted page text for every supplied source (including the IN-SPACe PDF and some Sarvam references); those citations should be inspected by a human before practical use. A source attribution is not proof that the mailbox is active or that the page still lists the address.
+
+All 12 records are marked `publicly_listed`, `syntax_checked`, `domain_status=not_checked`, and `mailbox_unverified`. The syntax status means only that the address matches a basic email-format pattern. No MX lookup or SMTP/mailbox verification was performed, and no contact is marked mailbox-verified. The application does not guess email patterns, scrape profiles, bypass access controls, or send messages. Duplicate emails for the same company are rejected case-insensitively.
+
+Future manual research should use official company contact pages and reliable public professional sources, record a source URL and date for every claim, and keep publication, syntax, domain/MX, and mailbox states separate. An MX record only establishes that a domain accepts mail routing; it does not prove a specific mailbox exists.
 
 ## Matching and email personalization
 

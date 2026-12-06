@@ -17,6 +17,16 @@ Optional query parameters:
 
 Returns `{ "items": Startup[], "count": number }`. Each startup includes company source, founder source, contact status, email verification status, and last-checked date fields. Unknown values may be empty.
 
+### `GET /api/contacts`
+
+Public, read-only endpoint backed by `FOUNDER_CONTACTS.csv`. Optional query parameters:
+
+- `contactType`: `founder_direct`, `careers`, `partnership`, `recruitment_contact`, `general`, `press`, `customer`, or `vendor`.
+- `founderDirect`: `true` or `false`.
+- `search`: case-insensitive search across company, contact name, email, and contact type.
+
+Returns `{ "items": PublicContact[], "count": number }`. Each item includes its company, contact classification, source URL and description, discovery/check dates, publication status, syntax/domain/mailbox status, founder-direct flag, and notes. Public listing does not mean mailbox-verified. The endpoint does not expose private account data.
+
 ### `POST /api/auth/register`
 
 Body: `{ "name": string, "email": string, "password": string }`. Password must be at least 8 characters. Returns `201` with `{ "token": string, "user": { "id", "name", "email" } }`.
@@ -45,7 +55,7 @@ Returns `{ "items": Draft[] }` for the authenticated account.
 
 ### `POST /api/drafts`
 
-Body: `{ "startupId": string, "content": string }`. Saves/replaces a draft for the account and startup. The server does not send email.
+Body: `{ "startupId": string, "content": string, "contactId"?: string }`. Saves/replaces a draft for the account and startup; `contactId` keeps drafts for different contacts separate. When supplied, the contact must belong to that startup and be classified as founder-direct, careers, or partnership. Recruitment guidance, press, general, customer, and vendor contacts are not draftable. The server does not send email.
 
 ### `GET /api/outreach`
 

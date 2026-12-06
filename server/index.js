@@ -6,6 +6,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import bcrypt from 'bcryptjs'
 import jwt from 'jsonwebtoken'
+import { assertValidContactRows, contactTypes, isDraftableContact } from './contactDirectory.js'
 
 dotenv.config()
 
@@ -16,6 +17,7 @@ const projectDir = path.resolve(dirname, '..')
 const dataDir = path.resolve(process.env.FOUNDERREACH_DATA_DIR || path.resolve(dirname, '../data'))
 const databaseFile = path.join(dataDir, 'founderreach.json')
 const startupsFile = path.join(projectDir, 'STARTUPS.csv')
+const contactsFile = path.join(projectDir, 'FOUNDER_CONTACTS.csv')
 const jwtSecret = process.env.JWT_SECRET || (process.env.NODE_ENV === 'production' ? '' : 'development-only-change-me')
 
 if (!jwtSecret) {
@@ -61,7 +63,7 @@ function loginRateLimit(request, response, next) {
   next()
 }
 
-function parseCsv(text) {
+function parseCsv(text, sourceName) {
   const rows = []
   let row = []
   let field = ''
@@ -94,22 +96,22 @@ function parseCsv(text) {
     }
   }
 
-  if (quoted) throw new Error('STARTUPS.csv contains an unterminated quoted field')
+  if (quoted) throw new Error(`${sourceName} contains an unterminated quoted field`)
   if (field.length || row.length) {
     row.push(field.trim())
     if (row.some(Boolean)) rows.push(row)
   }
-  if (rows.length < 2) throw new Error('STARTUPS.csv must contain a header and at least one record')
+  if (rows.length < 2) throw new Error(`${sourceName} must contain a header and at least one record`)
 
   const [headers, ...records] = rows
   return records.map((values, rowIndex) => {
-    if (values.length !== headers.length) throw new Error(`STARTUPS.csv row ${rowIndex + 2} has an invalid number of columns`)
+    if (values.length !== headers.length) throw new Error(`${sourceName} row ${rowIndex + 2} has an invalid number of columns`)
     return Object.fromEntries(headers.map((header, index) => [header, values[index]]))
   })
 }
 
 function readStartupCsv() {
-  const rows = parseCsv(fs.readFileSync(startupsFile, 'utf8'))
+  const rows = parseCsv(fs.readFileSync(startupsFile, 'utf8'), 'STARTUPS.csv')
   const ids = new Set()
   return rows.map((row) => {
     if (!row.startup_id || !row.startup_name || !row.website || !row.industry || !row.source_url) {
@@ -147,6 +149,42 @@ function readStartupCsv() {
       emailSourceUrl: row.email_source_url,
       lastCheckedDate: row.last_checked_date,
       demoData: row.demo_data === 'true',
+    }
+  })
+}
+
+function readRawContactRows() {
+  const rows = parseCsv(fs.readFileSync(contactsFile, 'utf8'), 'FOUNDER_CONTACTS.csv')
+  const startups = new Map(readStartupCsv().map((startup) => [startup.id, startup]))
+  assertValidContactRows(rows, new Set(startups.keys()))
+  return rows
+}
+
+function readContactRows() {
+  const rows = readRawContactRows()
+  const startups = new Map(readStartupCsv().map((startup) => [startup.id, startup]))
+  return rows.map((row) => {
+    const startup = startups.get(row.company_id)
+    if (!startup) throw new Error(`FOUNDER_CONTACTS.csv references unknown company: ${row.company_id}`)
+    return {
+      contactId: row.contact_id,
+      companyId: row.company_id,
+      companyName: startup.name,
+      companyWebsite: startup.website,
+      careersPage: startup.careersPage,
+      contactName: row.contact_name,
+      email: row.email,
+      contactType: row.contact_type,
+      sourceUrl: row.source_url,
+      sourceDescription: row.source_description,
+      discoveryDate: row.discovery_date,
+      lastCheckedDate: row.last_checked_date,
+      publicationStatus: row.publication_status,
+      syntaxStatus: row.syntax_status,
+      domainStatus: row.domain_status,
+      mailboxStatus: row.mailbox_status,
+      founderDirect: row.founder_direct === 'true',
+      notes: row.notes,
     }
   })
 }
@@ -248,6 +286,23 @@ app.get('/api/startups', (request, response) => {
   response.json({ items: startups, count: startups.length })
 })
 
+app.get('/api/contacts', (request, response) => {
+  const contactType = typeof request.query.contactType === 'string' ? request.query.contactType : ''
+  const founderDirect = typeof request.query.founderDirect === 'string' ? request.query.founderDirect : ''
+  const search = typeof request.query.search === 'string' ? request.query.search.toLowerCase() : ''
+  if (contactType && !contactTypes.has(contactType)) return response.status(400).json({ error: 'Invalid contactType filter' })
+  if (founderDirect && !['true', 'false'].includes(founderDirect)) {
+    return response.status(400).json({ error: 'founderDirect must be true or false' })
+  }
+
+  const items = readContactRows().filter((contact) =>
+    (!contactType || contact.contactType === contactType) &&
+    (!founderDirect || contact.founderDirect === (founderDirect === 'true')) &&
+    (!search || `${contact.companyName} ${contact.contactName} ${contact.email} ${contact.contactType}`.toLowerCase().includes(search)),
+  )
+  response.json({ items, count: items.length })
+})
+
 app.get('/api/profiles', authMiddleware, (request, response) => {
   const database = readDatabase()
   database.profiles = database.profiles || []
@@ -306,17 +361,26 @@ app.get('/api/drafts', authMiddleware, (request, response) => {
 
 app.post('/api/drafts', authMiddleware, (request, response) => {
   const { startupId, content } = request.body
-  if (typeof startupId !== 'string' || typeof content !== 'string' || !content.trim()) {
+  const contactId = request.body.contactId === undefined ? '' : request.body.contactId
+  if (typeof startupId !== 'string' || typeof content !== 'string' || !content.trim() || typeof contactId !== 'string') {
     return response.status(400).json({ error: 'startupId and non-empty content are required' })
   }
   if (content.length > 10000) return response.status(400).json({ error: 'Draft content is too long' })
   if (!readStartupCsv().some((startup) => startup.id === startupId)) return response.status(404).json({ error: 'Startup not found' })
+  if (contactId) {
+    const contact = readRawContactRows().find((item) => item.contact_id === contactId)
+    if (!contact) return response.status(404).json({ error: 'Contact not found' })
+    if (contact.company_id !== startupId) return response.status(400).json({ error: 'Contact does not belong to this startup' })
+    if (!isDraftableContact(contact)) return response.status(400).json({ error: 'This contact type cannot be used for a draft' })
+  }
 
   const database = readDatabase()
   database.drafts = database.drafts || []
-  const previous = database.drafts.find((item) => item.userId === request.user.id && item.startupId === startupId)
-  const draft = { id: previous?.id || String(Date.now()), userId: request.user.id, startupId, content: content.trim(), status: 'Draft', updatedAt: new Date().toISOString() }
-  database.drafts = database.drafts.filter((item) => !(item.userId === request.user.id && item.startupId === startupId))
+  const previous = database.drafts.find((item) =>
+    item.userId === request.user.id && item.startupId === startupId && (item.contactId || '') === contactId)
+  const draft = { id: previous?.id || String(Date.now()), userId: request.user.id, startupId, contactId, content: content.trim(), status: 'Draft', updatedAt: new Date().toISOString() }
+  database.drafts = database.drafts.filter((item) =>
+    !(item.userId === request.user.id && item.startupId === startupId && (item.contactId || '') === contactId))
   database.drafts.push(draft)
 
   database.outreach = database.outreach || []

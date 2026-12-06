@@ -59,6 +59,63 @@ test('authenticated profile, draft, follow-up, and outreach data stays account-s
     const unauthenticated = await fetch(`${baseUrl}/api/profiles`)
     assert.equal(unauthenticated.status, 401)
 
+    const publicContactsResponse = await fetch(`${baseUrl}/api/contacts`)
+    assert.equal(publicContactsResponse.status, 200)
+    const publicContacts = await publicContactsResponse.json() as { count: number; items: {
+      contactId: string
+      companyId: string
+      email: string
+      contactType: string
+      sourceUrl: string
+      publicationStatus: string
+      domainStatus: string
+      mailboxStatus: string
+      founderDirect: boolean
+    }[] }
+    assert.equal(publicContacts.count, 12)
+    assert.equal(publicContacts.items.filter((contact) => contact.founderDirect).length, 1)
+    assert.equal(new Set(publicContacts.items.map((contact) => `${contact.companyId}:${contact.email.toLowerCase()}`)).size, 12)
+    assert.ok(publicContacts.items.every((contact) =>
+      contact.publicationStatus === 'publicly_listed' &&
+      contact.domainStatus === 'not_checked' &&
+      contact.mailboxStatus === 'mailbox_unverified'))
+    const founderContact = publicContacts.items.find((contact) => contact.contactId === 'skyroot-pawan')
+    assert.equal(founderContact?.email, 'pawan@skyroot.in')
+    assert.equal(founderContact?.sourceUrl.startsWith('https://www.inspace.gov.in/'), true)
+    const qureCareers = publicContacts.items.find((contact) => contact.contactId === 'qure-careers')
+    assert.equal(qureCareers?.sourceUrl, 'https://www.qure.ai/about-us')
+    assert.equal(qureCareers?.founderDirect, false)
+
+    const careerContactsResponse = await fetch(`${baseUrl}/api/contacts?contactType=careers`)
+    const careerContacts = await careerContactsResponse.json() as { count: number; items: { founderDirect: boolean }[] }
+    assert.equal(careerContacts.count, 5)
+    assert.ok(careerContacts.items.every((contact) => !contact.founderDirect))
+    const contactTypeCounts: [string, number][] = [
+      ['founder_direct', 1],
+      ['careers', 5],
+      ['partnership', 1],
+      ['recruitment_contact', 1],
+      ['general', 1],
+      ['press', 1],
+      ['customer', 1],
+      ['vendor', 1],
+    ]
+    for (const [contactType, count] of contactTypeCounts) {
+      const response = await fetch(`${baseUrl}/api/contacts?contactType=${contactType}`)
+      const filtered = await response.json() as { count: number }
+      assert.equal(filtered.count, count, `unexpected count for ${contactType}`)
+    }
+    const founderFilterResponse = await fetch(`${baseUrl}/api/contacts?founderDirect=true`)
+    const founderFilter = await founderFilterResponse.json() as { count: number; items: { contactId: string }[] }
+    assert.deepEqual(founderFilter.items.map((contact) => contact.contactId), ['skyroot-pawan'])
+    assert.equal(founderFilter.count, 1)
+    const pixxelSearchResponse = await fetch(`${baseUrl}/api/contacts?search=pixxel`)
+    const pixxelSearch = await pixxelSearchResponse.json() as { count: number; items: { email: string }[] }
+    assert.equal(pixxelSearch.count, 2)
+    assert.deepEqual(new Set(pixxelSearch.items.map((contact) => contact.email)), new Set(['join@pixxel.space', 'join@pixxel.co.in']))
+    assert.equal((await fetch(`${baseUrl}/api/contacts?contactType=unrecognized`)).status, 400)
+    assert.equal((await fetch(`${baseUrl}/api/contacts?founderDirect=yes`)).status, 400)
+
     const register = async (name: string, email: string) => {
       const response = await fetch(`${baseUrl}/api/auth/register`, {
         method: 'POST',
@@ -90,6 +147,50 @@ test('authenticated profile, draft, follow-up, and outreach data stays account-s
       body: JSON.stringify({ startupId: 'skyroot', content: 'Reviewed test draft' }),
     })
     assert.equal(draftResponse.status, 201)
+    const founderDraftResponse = await fetch(`${baseUrl}/api/drafts`, {
+      method: 'POST',
+      headers: headersA,
+      body: JSON.stringify({ startupId: 'skyroot', contactId: 'skyroot-pawan', content: 'Founder-specific draft' }),
+    })
+    assert.equal(founderDraftResponse.status, 201)
+    const founderDraft = await founderDraftResponse.json() as { contactId: string }
+    assert.equal(founderDraft.contactId, 'skyroot-pawan')
+    const careerDraftResponse = await fetch(`${baseUrl}/api/drafts`, {
+      method: 'POST',
+      headers: headersA,
+      body: JSON.stringify({ startupId: 'qure-ai', contactId: 'qure-careers', content: 'Careers draft' }),
+    })
+    assert.equal(careerDraftResponse.status, 201)
+    const partnershipDraftResponse = await fetch(`${baseUrl}/api/drafts`, {
+      method: 'POST',
+      headers: headersA,
+      body: JSON.stringify({ startupId: 'qure-ai', contactId: 'qure-partner', content: 'Partnership draft' }),
+    })
+    assert.equal(partnershipDraftResponse.status, 201)
+    const pressDraftResponse = await fetch(`${baseUrl}/api/drafts`, {
+      method: 'POST',
+      headers: headersA,
+      body: JSON.stringify({ startupId: 'sarvam-ai', contactId: 'sarvam-press', content: 'Should be rejected' }),
+    })
+    assert.equal(pressDraftResponse.status, 400)
+    const recruitmentDraftResponse = await fetch(`${baseUrl}/api/drafts`, {
+      method: 'POST',
+      headers: headersA,
+      body: JSON.stringify({ startupId: 'atlan', contactId: 'atlan-recruitment', content: 'Should be rejected' }),
+    })
+    assert.equal(recruitmentDraftResponse.status, 400)
+    const mismatchedDraftResponse = await fetch(`${baseUrl}/api/drafts`, {
+      method: 'POST',
+      headers: headersA,
+      body: JSON.stringify({ startupId: 'qure-ai', contactId: 'skyroot-pawan', content: 'Should be rejected' }),
+    })
+    assert.equal(mismatchedDraftResponse.status, 400)
+    const accountADrafts = await fetch(`${baseUrl}/api/drafts`, { headers: headersA }).then((response) => response.json()) as {
+      items: { startupId: string; contactId?: string; content: string }[]
+    }
+    assert.equal(accountADrafts.items.length, 4)
+    assert.ok(accountADrafts.items.some((draft) => draft.startupId === 'skyroot' && !draft.contactId))
+    assert.ok(accountADrafts.items.some((draft) => draft.startupId === 'skyroot' && draft.contactId === 'skyroot-pawan'))
 
     const followUpResponse = await fetch(`${baseUrl}/api/outreach/skyroot`, {
       method: 'PUT',

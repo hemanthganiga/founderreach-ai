@@ -1,3 +1,5 @@
+import { getContactDraftPurpose, type PublicContact } from './contactDirectory'
+
 export type EmailCandidate = {
   name: string
   skills: string[]
@@ -13,6 +15,7 @@ export type EmailCompany = {
 }
 
 export type EmailTone = 'Professional' | 'Warm' | 'Concise'
+export type ContactEmailCompany = { name: string; industry: string }
 
 export function createSelfTestMailtoUrl(accountEmail: string, draft: string) {
   const [subjectLine, ...bodyLines] = draft.split(/\r?\n/)
@@ -22,8 +25,7 @@ export function createSelfTestMailtoUrl(accountEmail: string, draft: string) {
 }
 
 export function generateEmail(startup: EmailCompany, profile: EmailCandidate, tone: EmailTone) {
-  const founderNames = startup.founders.map((founder) => founder.name).filter(Boolean)
-  const recipient = founderNames.length ? founderNames.join(' and ') : `${startup.name} team`
+  const recipient = `${startup.name} team`
   const greeting = tone === 'Warm' ? `Hi ${recipient}` : tone === 'Professional' ? `Dear ${recipient}` : `Hello ${recipient}`
   const industryContext = startup.industry
     ? `I’m interested in ${startup.name}'s work in ${startup.industry}.`
@@ -47,4 +49,65 @@ export function generateEmail(startup: EmailCompany, profile: EmailCandidate, to
     : [opening, ...evidence, roleContext, 'Thank you for your time. I would appreciate any guidance on the appropriate next step.'].filter(Boolean).join('\n\n')
 
   return `Subject: Exploring opportunities with ${startup.name}\n\n${greeting},\n\n${body}\n\nRegards,\n${profile.name || '[Your name]'}`
+}
+
+export function generateContactEmail(contact: PublicContact, company: ContactEmailCompany, profile: EmailCandidate, tone: EmailTone) {
+  const purpose = getContactDraftPurpose(contact)
+  if (!purpose) throw new Error(`Contact type "${contact.contactType}" is not eligible for an email draft`)
+
+  const salutation = tone === 'Warm' ? 'Hi' : tone === 'Professional' ? 'Dear' : 'Hello'
+  const evidence = [
+    profile.skills.length ? `Skills I can bring include ${profile.skills.join(', ')}.` : '',
+    profile.projects.length ? `Projects I can discuss include ${profile.projects.join('; ')}.` : '',
+    profile.experience.trim() ? `My experience includes: ${profile.experience.trim()}` : '',
+  ].filter(Boolean)
+
+  if (purpose === 'founder_outreach') {
+    const opening = `I’m interested in ${company.name}'s work${company.industry ? ` in ${company.industry}` : ''}. I would value your guidance on whether there may be a suitable way to contribute.`
+    return [
+      `Subject: Exploring opportunities with ${company.name}`,
+      '',
+      `${salutation} ${contact.contactName},`,
+      '',
+      opening,
+      ...evidence,
+      profile.preferredRoles.length ? `I’m exploring roles such as ${profile.preferredRoles.join(', ')}.` : '',
+      '',
+      'Thank you for your time.',
+      '',
+      'Regards,',
+      profile.name || '[Your name]',
+    ].filter(Boolean).join('\n')
+  }
+
+  if (purpose === 'job_application') {
+    const roles = profile.preferredRoles.length ? ` such as ${profile.preferredRoles.join(', ')}` : ''
+    return [
+      `Subject: Career opportunities at ${company.name}`,
+      '',
+      `${salutation} ${company.name} hiring team,`,
+      '',
+      `I’m interested in career opportunities at ${company.name}${roles}. Could you point me to the appropriate application process or current openings?`,
+      ...evidence,
+      '',
+      'Thank you for your time.',
+      '',
+      'Regards,',
+      profile.name || '[Your name]',
+    ].filter(Boolean).join('\n')
+  }
+
+  return [
+    `Subject: Partnership inquiry for ${company.name}`,
+    '',
+    `${salutation} ${company.name} partnership team,`,
+    '',
+    `I’m reaching out to explore whether there may be a relevant partnership opportunity with ${company.name}.`,
+    ...evidence,
+    '',
+    'Thank you for your time.',
+    '',
+    'Regards,',
+    profile.name || '[Your name]',
+  ].filter(Boolean).join('\n')
 }

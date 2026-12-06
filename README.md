@@ -7,6 +7,7 @@ FounderReach AI is a prototype for discovering Indian technology startups, expla
 - Account signup/login and account-scoped profile, draft, and outreach records.
 - Manual candidate profiles plus in-browser PDF text extraction with reviewable suggestions.
 - Startup search, source links, founder details where known, and honest contact/verification labels.
+- Separate Email Discovery directory for source-linked founder and company department contacts, with type filters, copy/source actions, and safe draft routing.
 - Explainable rule-based match scores, with skill, interest, and role overlap reasons.
 - Search/filter by industry, known location, and known funding stage.
 - Professional, warm, and concise editable email drafts using only supplied candidate fields and sourced company facts.
@@ -18,9 +19,9 @@ PDFs are parsed in the browser and are not uploaded to the API. Scanned/image-on
 
 ## Data quality
 
-[`STARTUPS.csv`](./STARTUPS.csv) is the application's only startup source. It currently has six source-linked records, not the target 10–15. Unknown facts are blank, and no founder email is listed as found or verified. Three records do not yet have a source-confirmed founder name. All contact verification states remain unknown/not checked. Do not treat the current dataset as a comprehensive or continuously verified directory.
+[`STARTUPS.csv`](./STARTUPS.csv) contains six startup records, not the target 10–15. [`FOUNDER_CONTACTS.csv`](./FOUNDER_CONTACTS.csv) separately contains 12 public contact entries: one founder-direct address and 11 company department addresses. All are marked publicly listed, but all 12 mailboxes remain unverified and no domain/MX checks were performed. Some supplied source URLs need human reinspection because the exact address was not visible in extracted page text. Three startup records do not yet have a source-confirmed founder name. Do not treat the dataset as comprehensive, mailbox-verified, or continuously updated.
 
-See [`METHODOLOGY.md`](./METHODOLOGY.md) for sources, ranking, cost assumptions, and limitations.
+See [`METHODOLOGY.md`](./METHODOLOGY.md) for sources, contact evidence, ranking, cost assumptions, and limitations.
 
 ## Browser-verified screenshots
 
@@ -39,6 +40,8 @@ Captured from the built local application using a disposable synthetic candidate
 | ![Email editor](./public/screenshots/email-editor.png) | ![Outreach tracker](./public/screenshots/outreach-tracker.png) |
 
 ![Responsive mobile analytics view](./public/screenshots/mobile-analytics.png)
+
+![Public email discovery directory](./public/screenshots/email-discovery.png)
 
 ## Stack
 
@@ -88,7 +91,7 @@ The browser test creates disposable accounts and temporary JSON data, then remov
 
 ## API and storage
 
-See [`API.md`](./API.md) for endpoints and [`DATABASE.md`](./DATABASE.md) for the JSON structure. User records are stored in `founderreach.json` under `FOUNDERREACH_DATA_DIR`, or in `data/` by default. This is demo-grade synchronous file storage, not a concurrent production database. A persistent mounted disk can be selected with `FOUNDERREACH_DATA_DIR`, but the current Render free service has ephemeral storage; records can be lost on restart or redeploy.
+See [`API.md`](./API.md) for endpoints and [`DATABASE.md`](./DATABASE.md) for the JSON and CSV structures. Public contacts are read from `FOUNDER_CONTACTS.csv`; private user records are stored in `founderreach.json` under `FOUNDERREACH_DATA_DIR`, or in `data/` by default. This is demo-grade synchronous file storage, not a concurrent production database. A persistent mounted disk can be selected with `FOUNDERREACH_DATA_DIR`, but the current Render free service has ephemeral storage; records can be lost on restart or redeploy.
 
 ## Security and privacy limits
 

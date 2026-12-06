@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
   BarChart3, Bell, BriefcaseBusiness, Building2, Check, ChevronDown,
-  CircleUserRound, ClipboardCheck, Copy, Download, FileText, LayoutDashboard,
+  CircleUserRound, ClipboardCheck, Copy, Download, ExternalLink, FileText, LayoutDashboard,
   Mail, Menu, MoreHorizontal, Plus, Search, Settings, Sparkles, Upload,
   Users, X,
 } from 'lucide-react'
-import { createSelfTestMailtoUrl, generateEmail as buildEmailDraft, type EmailTone } from './emailGenerator'
+import { contactTypeLabel, filterContacts, getContactDraftPurpose, type ContactTypeFilter, type PublicContact } from './contactDirectory'
+import { createSelfTestMailtoUrl, generateContactEmail, generateEmail as buildEmailDraft, type EmailTone } from './emailGenerator'
 import { calculateMatch, matchReasons } from './matching'
 import './App.css'
 
-type View = 'Dashboard' | 'Discover' | 'Profile' | 'Email' | 'Outreach' | 'Analytics' | 'Settings'
+type View = 'Dashboard' | 'Discover' | 'Email Discovery' | 'Profile' | 'Email' | 'Outreach' | 'Analytics' | 'Settings'
 
 type AuthUser = { id: string; name: string; email: string }
 type AuthSession = { token: string; user: AuthUser }
@@ -41,6 +42,7 @@ type Startup = {
   stage: string
   description: string
   website: string
+  careersPage: string
   founder: string
   role: string
   founders: Founder[]
@@ -90,11 +92,16 @@ async function apiRequest<T>(path: string, token: string, options: RequestInit =
 const navItems: { label: View; icon: typeof LayoutDashboard }[] = [
   { label: 'Dashboard', icon: LayoutDashboard },
   { label: 'Discover', icon: Search },
+  { label: 'Email Discovery', icon: Mail },
   { label: 'Profile', icon: CircleUserRound },
   { label: 'Email', icon: Mail },
   { label: 'Outreach', icon: ClipboardCheck },
   { label: 'Analytics', icon: BarChart3 },
 ]
+
+function draftKey(startupId: string, contactId = '') {
+  return contactId ? `${startupId}::${contactId}` : startupId
+}
 
 function readSaved<T>(key: string, fallback: T): T {
   try {
@@ -112,7 +119,11 @@ function App() {
   const [notificationsOpen, setNotificationsOpen] = useState(false)
   const [privateLoading, setPrivateLoading] = useState(Boolean(auth))
   const [startups, setStartups] = useState<Startup[]>([])
+  const [contacts, setContacts] = useState<PublicContact[]>([])
+  const [contactLoading, setContactLoading] = useState(true)
+  const [contactError, setContactError] = useState('')
   const [selectedStartupId, setSelectedStartupId] = useState('')
+  const [selectedContactId, setSelectedContactId] = useState('')
   const [startupError, setStartupError] = useState('')
   const [apiError, setApiError] = useState('')
   const [profile, setProfile] = useState<CandidateProfile>(() => emptyProfile(auth?.user.name || ''))
@@ -130,6 +141,7 @@ function App() {
   })
 
   const selectedStartup = startups.find((startup) => startup.id === selectedStartupId) || startups[0] || null
+  const selectedContact = contacts.find((contact) => contact.contactId === selectedContactId) || null
   const savedIds = useMemo(() => Object.entries(outreachStatus)
     .filter(([, status]) => status === 'Saved')
     .map(([id]) => id), [outreachStatus])
@@ -174,20 +186,39 @@ function App() {
   }, [])
 
   useEffect(() => {
+    let active = true
+    const loadContacts = async () => {
+      try {
+        const response = await fetch('/api/contacts')
+        const data = await response.json() as { items?: PublicContact[]; error?: string }
+        if (!response.ok) throw new Error(data.error || `Unable to load public contacts (${response.status})`)
+        if (!Array.isArray(data.items)) throw new Error('The contact API returned an invalid response')
+        if (active) setContacts(data.items)
+      } catch (error) {
+        if (active) setContactError(error instanceof Error ? error.message : 'Unable to load public contacts')
+      } finally {
+        if (active) setContactLoading(false)
+      }
+    }
+    void loadContacts()
+    return () => { active = false }
+  }, [])
+
+  useEffect(() => {
     if (!auth) return
     let active = true
     const loadPrivateData = async () => {
       try {
         const [profileData, draftData, outreachData] = await Promise.all([
           apiRequest<{ profile: CandidateProfile | null }>('/api/profiles', auth.token),
-          apiRequest<{ items: { startupId: string; content: string }[] }>('/api/drafts', auth.token),
+          apiRequest<{ items: { startupId: string; contactId?: string; content: string }[] }>('/api/drafts', auth.token),
           apiRequest<{ items: { startupId: string; status: string; nextFollowUpAt?: string }[] }>('/api/outreach', auth.token),
         ])
         if (!active) return
         setProfile(profileData.profile
           ? { ...emptyProfile(auth.user.name), ...profileData.profile }
           : emptyProfile(auth.user.name))
-        setDrafts(Object.fromEntries(draftData.items.map((draft) => [draft.startupId, draft.content])))
+        setDrafts(Object.fromEntries(draftData.items.map((draft) => [draftKey(draft.startupId, draft.contactId || ''), draft.content])))
         setOutreachStatus(Object.fromEntries(outreachData.items.map((record) => [record.startupId, record.status])))
         setOutreachFollowups(Object.fromEntries(outreachData.items
           .filter((record) => record.nextFollowUpAt)
@@ -277,20 +308,34 @@ function App() {
     }
   }
 
-  const saveDraft = async (startup: Startup, content: string) => {
+  const saveDraft = async (startup: Startup, content: string, contactId = '') => {
     if (!auth) return
     try {
       await apiRequest('/api/drafts', auth.token, {
         method: 'POST',
-        body: JSON.stringify({ startupId: startup.id, content }),
+        body: JSON.stringify({ startupId: startup.id, content, ...(contactId ? { contactId } : {}) }),
       })
-      setDrafts((current) => ({ ...current, [startup.id]: content }))
+      setDrafts((current) => ({ ...current, [draftKey(startup.id, contactId)]: content }))
       setOutreachStatus((current) => ({ ...current, [startup.id]: 'Draft' }))
       setApiError('')
     } catch (error) {
       setApiError(error instanceof Error ? error.message : 'Unable to save draft')
       throw error
     }
+  }
+
+  const openStartupDraft = (startup: Startup) => {
+    const directContact = contacts.find((contact) =>
+      contact.companyId === startup.id && contact.contactType === 'founder_direct' && contact.founderDirect)
+    setSelectedStartupId(startup.id)
+    setSelectedContactId(directContact?.contactId || '')
+    setView('Email')
+  }
+
+  const openContactDraft = (contact: PublicContact) => {
+    setSelectedStartupId(contact.companyId)
+    setSelectedContactId(contact.contactId)
+    setView('Email')
   }
 
   const saveProfile = async (updatedProfile: CandidateProfile, accountEmail: string) => {
@@ -332,7 +377,11 @@ function App() {
         <nav>
           <p className="nav-label">Workspace</p>
           {navItems.map(({ label, icon: Icon }) => (
-            <button key={label} className={`nav-item ${view === label ? 'active' : ''}`} onClick={() => { setView(label); setMobileOpen(false) }}>
+            <button key={label} className={`nav-item ${view === label ? 'active' : ''}`} onClick={() => {
+              if (label === 'Email') setSelectedContactId('')
+              setView(label)
+              setMobileOpen(false)
+            }}>
               <Icon size={18} /><span>{label}</span>
               {label === 'Discover' && <span className="nav-count">{startups.length}</span>}
             </button>
@@ -390,9 +439,16 @@ function App() {
               savedIds={savedIds}
               toggleSaved={toggleSaved}
               profile={profile}
-              setSelectedStartupId={setSelectedStartupId}
-              setView={setView}
+              onDraft={openStartupDraft}
               exportCsv={exportCsv}
+            />
+          )}
+          {view === 'Email Discovery' && (
+            <EmailDiscovery
+              contacts={contacts}
+              loading={contactLoading}
+              error={contactError}
+              onDraft={openContactDraft}
             />
           )}
           {view === 'Profile' && (
@@ -405,12 +461,16 @@ function App() {
           )}
           {view === 'Email' && selectedStartup && (
             <EmailStudio
+              key={draftKey(selectedStartup.id, selectedContact?.contactId || '')}
               startup={selectedStartup}
-              savedDraft={drafts[selectedStartup.id] || ''}
+              contact={selectedContact || undefined}
+              savedDraft={drafts[draftKey(selectedStartup.id, selectedContact?.contactId || '')] || ''}
               accountEmail={auth.user.email}
               profile={profile}
               saveDraft={saveDraft}
-              generateEmail={(startup, tone) => buildEmailDraft(startup, profile, tone)}
+              generateEmail={(startup, tone, contact) => contact
+                ? generateContactEmail(contact, startup, profile, tone)
+                : buildEmailDraft(startup, profile, tone)}
             />
           )}
           {view === 'Outreach' && (
@@ -542,7 +602,7 @@ function Metric({ icon, label, value, change, color }: { icon: React.ReactNode; 
   return <div className="metric-card"><div className={`metric-icon ${color}`}>{icon}</div><div><span>{label}</span><strong>{value}</strong><small>{change}</small></div></div>
 }
 
-function Discover({ startups: items, allStartups, search, setSearch, industry, setIndustry, location, setLocation, stage, setStage, savedIds, toggleSaved, profile, setSelectedStartupId, setView, exportCsv }: {
+function Discover({ startups: items, allStartups, search, setSearch, industry, setIndustry, location, setLocation, stage, setStage, savedIds, toggleSaved, profile, onDraft, exportCsv }: {
   startups: Startup[]
   allStartups: Startup[]
   search: string
@@ -556,8 +616,7 @@ function Discover({ startups: items, allStartups, search, setSearch, industry, s
   savedIds: string[]
   toggleSaved: (id: string) => void
   profile: CandidateProfile
-  setSelectedStartupId: (id: string) => void
-  setView: (view: View) => void
+  onDraft: (startup: Startup) => void
   exportCsv: () => void
 }) {
   return (
@@ -586,7 +645,7 @@ function Discover({ startups: items, allStartups, search, setSearch, industry, s
             <div className="source-links"><a href={startup.sourceUrl} target="_blank" rel="noreferrer">Company source</a>{startup.founderSourceUrl && <a href={startup.founderSourceUrl} target="_blank" rel="noreferrer">Founder source</a>}</div>
             <p className="contact-status">{startup.publicBusinessEmail || contactStatusLabel(startup)}</p>
             {matchReasons(startup, profile).map((reason) => <p className="match-reason" key={reason}>{reason}</p>)}
-            <button className="card-action" onClick={() => { setSelectedStartupId(startup.id); setView('Email') }}>View & draft email <ChevronDown size={15} /></button>
+            <button className="card-action" onClick={() => onDraft(startup)}>View & draft email <ChevronDown size={15} /></button>
           </article>
         ))}
       </div>
@@ -598,9 +657,101 @@ function Discover({ startups: items, allStartups, search, setSearch, industry, s
 function contactStatusLabel(startup: Startup) {
   if (startup.contactStatus === 'unavailable') return 'Public contact unavailable'
   if (startup.contactStatus === 'public_unverified') return 'Public contact found; not verified'
+  if (startup.contactStatus === 'publicly_listed') return 'Public contacts listed; see Email Discovery'
   if (startup.contactStatus === 'not_checked') return 'Public contact research not completed'
   if (startup.emailVerificationStatus === 'publicly_confirmed') return 'Publicly confirmed business email'
   return 'Email address not listed'
+}
+
+function EmailDiscovery({ contacts, loading, error, onDraft }: {
+  contacts: PublicContact[]
+  loading: boolean
+  error: string
+  onDraft: (contact: PublicContact) => void
+}) {
+  const [typeFilter, setTypeFilter] = useState<ContactTypeFilter>('all')
+  const [search, setSearch] = useState('')
+  const [feedback, setFeedback] = useState('')
+  const filtered = useMemo(() => filterContacts(contacts, typeFilter, search), [contacts, typeFilter, search])
+
+  const copyEmail = async (contact: PublicContact) => {
+    try {
+      await navigator.clipboard.writeText(contact.email)
+      setFeedback(`${contact.email} copied.`)
+    } catch {
+      setFeedback('Clipboard access was denied by this browser.')
+    }
+  }
+
+  const filters: ContactTypeFilter[] = [
+    'all', 'founder_direct', 'careers', 'recruitment_contact', 'partnership',
+    'general', 'press', 'customer', 'vendor',
+  ]
+
+  return (
+    <>
+      <PageHeading eyebrow="Founder Email Discovery" title="Publicly listed contacts" />
+      <p className="contact-discovery-note">Founder-direct emails are separated from company department addresses. Public listing does not confirm that a mailbox is active.</p>
+      <div className="filters-bar contact-filters">
+        <div className="filter-search"><Search size={16} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search companies, contacts or email" /></div>
+        <select aria-label="Filter contacts by type" value={typeFilter} onChange={(event) => setTypeFilter(event.target.value as ContactTypeFilter)}>
+          {filters.map((filter) => <option key={filter} value={filter}>{filter === 'all' ? 'All contact types' : contactTypeLabel(filter)}</option>)}
+        </select>
+        <span className="result-count">{filtered.length} public contacts</span>
+      </div>
+      {error && <p className="profile-error" role="alert">{error}</p>}
+      {feedback && <p className="profile-message" role="status">{feedback}</p>}
+      {loading ? <p className="empty-note">Loading public contacts…</p> : (
+        <div className="discover-grid contact-grid">
+          {filtered.map((contact) => {
+            const purpose = getContactDraftPurpose(contact)
+            const draftLabel = purpose === 'founder_outreach'
+              ? 'Draft founder outreach'
+              : purpose === 'job_application'
+                ? 'Draft job application'
+                : purpose === 'partnership'
+                  ? 'Draft partnership email'
+                  : ''
+            return (
+              <article className="contact-card" key={contact.contactId}>
+                <div className="contact-card-heading">
+                  <div>
+                    <p className="eyebrow">{contact.companyName}</p>
+                    <h2>{contact.contactName || contact.companyName}</h2>
+                  </div>
+                  <span className={`contact-kind ${contact.founderDirect ? 'founder' : 'department'}`}>
+                    {contact.founderDirect ? 'Founder direct' : 'Company department'}
+                  </span>
+                </div>
+                <p className="contact-address">{contact.email}</p>
+                <div className="contact-detail"><span>Contact type</span><strong>{contactTypeLabel(contact.contactType)}</strong></div>
+                <div className="contact-detail"><span>Public listing</span><strong>{contact.publicationStatus.replaceAll('_', ' ')}</strong></div>
+                <div className="contact-detail"><span>Syntax</span><strong>{contact.syntaxStatus.replaceAll('_', ' ')}</strong></div>
+                <div className="contact-detail"><span>Domain / MX</span><strong>{contact.domainStatus.replaceAll('_', ' ')}</strong></div>
+                <div className="contact-detail"><span>Mailbox</span><strong>{contact.mailboxStatus.replaceAll('_', ' ')}</strong></div>
+                <p className="contact-source-description">{contact.sourceDescription}</p>
+                <p className="contact-notes">{contact.notes}</p>
+                {contact.contactType === 'recruitment_contact' && contact.careersPage && (
+                  <p className="contact-warning">This is not confirmed as an application inbox. <a href={contact.careersPage} target="_blank" rel="noreferrer">Visit Atlan careers</a>.</p>
+                )}
+                <div className="contact-source-row">
+                  <span>Last checked {contact.lastCheckedDate}</span>
+                  <a href={contact.sourceUrl} target="_blank" rel="noreferrer">Open source <ExternalLink size={13} /></a>
+                </div>
+                <div className="contact-actions">
+                  <button className="secondary-button" onClick={() => void copyEmail(contact)} aria-label={`Copy email ${contact.email}`}>
+                    <Copy size={14} />Copy email
+                  </button>
+                  {draftLabel && <button className="primary-button" onClick={() => onDraft(contact)}>{draftLabel}</button>}
+                </div>
+              </article>
+            )
+          })}
+          {filtered.length === 0 && <p className="empty-note">No public contacts match this filter.</p>}
+        </div>
+      )}
+    </>
+  )
 }
 
 function emailToneFrom(value: string): EmailTone {
@@ -743,24 +894,33 @@ function Profile({ profile, auth, onSave, onProfileChange }: {
   )
 }
 
-function EmailStudio({ startup, savedDraft, accountEmail, profile, saveDraft, generateEmail }: {
+function EmailStudio({ startup, contact, savedDraft, accountEmail, profile, saveDraft, generateEmail }: {
   startup: Startup
+  contact?: PublicContact
   savedDraft: string
   accountEmail: string
   profile: CandidateProfile
-  saveDraft: (startup: Startup, content: string) => Promise<void>
-  generateEmail: (startup: Startup, tone: EmailTone) => string
+  saveDraft: (startup: Startup, content: string, contactId?: string) => Promise<void>
+  generateEmail: (startup: Startup, tone: EmailTone, contact?: PublicContact) => string
 }) {
   const [tone, setTone] = useState<EmailTone>('Professional')
   const [draftContent, setDraftContent] = useState(savedDraft)
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
-  const emailText = draftContent || generateEmail(startup, tone)
+  const emailText = draftContent || generateEmail(startup, tone, contact)
+  const contactPurpose = contact ? getContactDraftPurpose(contact) : null
+  const generateLabel = contactPurpose === 'founder_outreach'
+    ? 'Generate founder outreach'
+    : contactPurpose === 'job_application'
+      ? 'Generate job application'
+      : contactPurpose === 'partnership'
+        ? 'Generate partnership email'
+        : 'Generate draft'
 
   const save = async () => {
     setError('')
     try {
-      await saveDraft(startup, emailText)
+      await saveDraft(startup, emailText, contact?.contactId)
       setDraftContent(emailText)
       setMessage('Draft saved to your authenticated account.')
     } catch (caught) {
@@ -790,23 +950,20 @@ function EmailStudio({ startup, savedDraft, accountEmail, profile, saveDraft, ge
 
   return (
     <>
-      <PageHeading eyebrow="Rule-based email builder" title="Review personalised outreach" />
+      <PageHeading eyebrow={contact ? `${contactTypeLabel(contact.contactType)} · ${contact.email}` : 'Company outreach draft'} title="Review and edit draft" />
       <div className="email-layout">
         <aside className="email-context panel"><h2>Email context</h2><div className="context-company"><div className="startup-logo large">{startup.name[0]}{startup.name[1]}</div><div><strong>{startup.name}</strong><span>{startup.industry}</span></div></div>
           <div className="contact-research">
-            <strong>Founder contact research</strong>
-            {startup.founders.length
-              ? startup.founders.map((founder) => <p key={`${startup.id}-${founder.name}`}>{founder.linkedinUrl ? <a href={founder.linkedinUrl} target="_blank" rel="noreferrer">{founder.name}</a> : founder.name}{founder.role ? ` · ${founder.role}` : ''}</p>)
-              : <p>No founder was confirmed in the linked source.</p>}
-            <p>{startup.publicBusinessEmail || contactStatusLabel(startup)}</p>
+            <strong>{contact ? (contact.founderDirect ? 'Founder-direct recipient' : 'Company department recipient') : 'Contact selection'}</strong>
+            {contact
+              ? <><p>{contact.contactName || startup.name}</p><p>{contact.email}</p><p>{contactTypeLabel(contact.contactType)}</p><p>{contact.mailboxStatus.replaceAll('_', ' ')}</p><a href={contact.sourceUrl} target="_blank" rel="noreferrer">Contact source</a></>
+              : <p>Not addressed to a company contact. Select a founder, careers, or partnership contact from Email Discovery to create a routed draft.</p>}
+            {startup.careersPage && <a href={startup.careersPage} target="_blank" rel="noreferrer">Company careers page</a>}
             {startup.sourceUrl && <a href={startup.sourceUrl} target="_blank" rel="noreferrer">Company source</a>}
-            {startup.founderSourceUrl && <a href={startup.founderSourceUrl} target="_blank" rel="noreferrer">Founder source</a>}
-            {startup.emailSourceUrl && <a href={startup.emailSourceUrl} target="_blank" rel="noreferrer">Email source</a>}
-            {startup.lastCheckedDate && <small>Company data checked {startup.lastCheckedDate}</small>}
           </div>
           <label>Tone<select value={tone} onChange={(event) => setTone(emailToneFrom(event.target.value))}><option>Professional</option><option>Warm</option><option>Concise</option></select></label>
           <div className="evidence-box"><h3>Why this is relevant</h3>{reasons.length ? reasons.map((reason) => <p key={reason}><Check size={14} />{reason}</p>) : <p>Add profile skills, interests, or preferred roles to see evidence-based relevance.</p>}</div>
-          <button className="primary-button full" onClick={() => { setDraftContent(generateEmail(startup, tone)); setMessage('Draft generated from your profile fields and this company record.') }}><Sparkles size={16} />Generate draft</button>
+          <button className="primary-button full" onClick={() => { setDraftContent(generateEmail(startup, tone, contact)); setMessage('Draft generated for the selected contact type. Review it before use.') }}><Sparkles size={16} />{generateLabel}</button>
         </aside>
         <section className="email-editor panel"><div className="editor-heading"><h2>Draft email</h2><div><button className="icon-button" onClick={copyDraft} title="Copy draft" aria-label="Copy draft"><Copy size={16} /></button><button className="secondary-button" onClick={save}>Save draft</button></div></div>
           <textarea className="email-textarea" value={emailText} onChange={(event) => { setDraftContent(event.target.value); setMessage(''); setError('') }} aria-label="Editable email draft" />
