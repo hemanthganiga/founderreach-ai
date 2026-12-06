@@ -1,6 +1,8 @@
 # FounderReach AI
 
-FounderReach AI is a prototype for discovering Indian technology startups, explaining candidate-to-company matches, preparing editable outreach drafts, and tracking outreach. It uses a small source-linked CSV dataset and deterministic rules; it does not send emails or use a paid AI API.
+FounderReach AI is a full-stack demo for discovering Indian technology startups, explaining candidate-to-company matches, preparing editable outreach drafts, and tracking outreach. The current build reads six sourced startup records and a separate directory of 12 publicly listed contacts. Matching and email templates use deterministic rules; the application does not send email or use a paid AI API.
+
+**Live demo:** [founderreach-ai-nujx.onrender.com](https://founderreach-ai-nujx.onrender.com/) (Render's free service may take time to wake up.)
 
 ## What works
 
@@ -8,6 +10,7 @@ FounderReach AI is a prototype for discovering Indian technology startups, expla
 - Manual candidate profiles plus in-browser PDF text extraction with reviewable suggestions.
 - Startup search, source links, founder details where known, and honest contact/verification labels.
 - Separate Email Discovery directory for source-linked founder and company department contacts, with type filters, copy/source actions, and safe draft routing.
+- Contact records distinguish founder-direct, careers, partnership, recruitment, general, press, customer, and vendor addresses. Only founder-direct, careers, and partnership entries can generate a draft; drafts are never sent automatically.
 - Explainable rule-based match scores, with skill, interest, and role overlap reasons.
 - Search/filter by industry, known location, and known funding stage.
 - Professional, warm, and concise editable email drafts using only supplied candidate fields and sourced company facts.
@@ -17,9 +20,11 @@ FounderReach AI is a prototype for discovering Indian technology startups, expla
 
 PDFs are parsed in the browser and are not uploaded to the API. Scanned/image-only PDFs need OCR and are not supported. Extraction is heuristic: review and edit suggestions before saving.
 
-## Data quality
+## Data quality and contact classifications
 
 [`STARTUPS.csv`](./STARTUPS.csv) contains six startup records, not the target 10–15. [`FOUNDER_CONTACTS.csv`](./FOUNDER_CONTACTS.csv) separately contains 12 public contact entries: one founder-direct address and 11 company department addresses. All are marked publicly listed, but all 12 mailboxes remain unverified and no domain/MX checks were performed. Some supplied source URLs need human reinspection because the exact address was not visible in extracted page text. Three startup records do not yet have a source-confirmed founder name. Do not treat the dataset as comprehensive, mailbox-verified, or continuously updated.
+
+The 11 department contacts are categorized as five careers listings, one partnership contact, one recruitment-reporting contact, one general contact, one press contact, one customer contact, and one vendor contact. Atlan's `careers@atlan.com` is shown as recruitment guidance—not an application inbox—and its card links to [Atlan careers](https://atlan.com/careers/). Pixxel's two careers aliases have separate source links. See the [methodology](./METHODOLOGY.md) and [contact data](./FOUNDER_CONTACTS.csv) for row-level attribution.
 
 See [`METHODOLOGY.md`](./METHODOLOGY.md) for sources, contact evidence, ranking, cost assumptions, and limitations.
 
@@ -53,14 +58,13 @@ Captured from the built local application using a disposable synthetic candidate
 
 ## Run locally
 
-Requires a current Node.js LTS release and npm.
+Requires a current Node.js LTS release and npm. From the repository directory:
 
 ```powershell
 npm install
-cp .env.example .env
 ```
 
-Set a long, random `JWT_SECRET` in `.env` before using accounts. For local development, the API defaults to `http://localhost:4174`; Vite proxies `/api` requests to it. `FOUNDERREACH_DATA_DIR` selects a writable JSON storage directory; the example uses the repository's ignored `data` folder.
+Copy `.env.example` to `.env` using your shell or file manager, then set a long, random `JWT_SECRET` before using accounts. No machine-specific paths are required. For local development, the API defaults to `http://localhost:4174`; Vite proxies `/api` requests to it. `FOUNDERREACH_DATA_DIR` selects a writable JSON storage directory; the default is the repository's ignored `data` folder.
 
 In separate terminals:
 
@@ -100,3 +104,5 @@ Passwords are hashed and private API records are scoped to the authenticated use
 ## Deployment
 
 The Render Blueprint is in [`render.yaml`](./render.yaml). Connect the repository in Render and deploy the Blueprint; it builds with `npm install --include=dev && npm run build` and starts with `npm start`. Render generates `JWT_SECRET`; the SPA uses same-origin `/api` requests, so no production API URL or CORS origin is required. The free service has ephemeral storage and is for demonstration only. For a paid Render service with a persistent disk, mount the disk (for example at `/var/data`) and set `FOUNDERREACH_DATA_DIR=/var/data`; JSON storage still is not safe for multi-instance production use. Do not use the free deployment to store real personal information.
+
+The current Render deployment was checked read-only after the contact directory was published: the landing page responded, and `GET /api/contacts` returned 12 records (one founder-direct, 11 company departments). No production account was created or changed during that check.

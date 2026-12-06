@@ -27,6 +27,8 @@ Public, read-only endpoint backed by `FOUNDER_CONTACTS.csv`. Optional query para
 
 Returns `{ "items": PublicContact[], "count": number }`. Each item includes its company, contact classification, source URL and description, discovery/check dates, publication status, syntax/domain/mailbox status, founder-direct flag, and notes. Public listing does not mean mailbox-verified. The endpoint does not expose private account data.
 
+`founderDirect` is a boolean, while `contactType` contains the exact classification above. Current public contact statuses are `publicly_listed`, `syntax_checked`, `not_checked` for domain/MX, and `mailbox_unverified`; a syntax check only validates format. The API does not perform email delivery or mailbox verification.
+
 ### `POST /api/auth/register`
 
 Body: `{ "name": string, "email": string, "password": string }`. Password must be at least 8 characters. Returns `201` with `{ "token": string, "user": { "id", "name", "email" } }`.

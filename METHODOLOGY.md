@@ -23,6 +23,19 @@ Each row has a last-checked date. Founder names and individual profiles are incl
 
 The current contact file contains 12 public contact entries across the six startups: one founder-direct address for Pawan Kumar Chandana at Skyroot Aerospace, and 11 company department addresses. The founder address is labeled `founder_direct`; careers, partnership, recruitment guidance, general, press, customer, and vendor addresses remain separate company contacts. The UI clearly distinguishes those two categories and permits draft generation only for founder-direct, careers, and partnership records. The Atlan recruitment-reporting address is not treated as an application inbox; the interface links to Atlan's careers page. Pixxel's two separately sourced aliases are retained as separate records.
 
+The current contact-type inventory and email-draft eligibility are:
+
+| Contact type | Records | Draft routing |
+| --- | ---: | --- |
+| `founder_direct` | 1 | Founder outreach |
+| `careers` | 5 | Job-application draft |
+| `partnership` | 1 | Partnership draft |
+| `recruitment_contact` | 1 | No draft |
+| `general` | 1 | No draft |
+| `press` | 1 | No draft |
+| `customer` | 1 | No draft |
+| `vendor` | 1 | No draft |
+
 The addresses and sources were supplied for this project and are recorded with their source URL, description, and check date. The exact address was not independently visible in extracted page text for every supplied source (including the IN-SPACe PDF and some Sarvam references); those citations should be inspected by a human before practical use. A source attribution is not proof that the mailbox is active or that the page still lists the address.
 
 All 12 records are marked `publicly_listed`, `syntax_checked`, `domain_status=not_checked`, and `mailbox_unverified`. The syntax status means only that the address matches a basic email-format pattern. No MX lookup or SMTP/mailbox verification was performed, and no contact is marked mailbox-verified. The application does not guess email patterns, scrape profiles, bypass access controls, or send messages. Duplicate emails for the same company are rejected case-insensitively.
@@ -48,7 +61,7 @@ The JSON store is not suitable for concurrent or durable production use. Render'
 ## Limitations and next steps
 
 1. Expand to 10–15 carefully checked startups with an explicit source for each material fact.
-2. Research founder contacts manually and record evidence without guessing or claiming mailbox verification.
+2. Expand the public contact directory through manual, source-backed research without guessing addresses or claiming mailbox verification.
 3. Improve resume parsing for varied PDF layouts and add OCR only with clear privacy and consent handling.
 4. Add email ownership verification and secure recovery.
 5. Replace JSON persistence with a managed database, migrations, backups, access controls, and a deletion policy.

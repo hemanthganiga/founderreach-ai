@@ -6,6 +6,8 @@
 
 `FOUNDER_CONTACTS.csv` is a separate, public-contact dataset. It currently has 12 company contacts: one founder-direct listing and 11 company department contacts. The department categories include careers, partnership, recruitment guidance, general, press, customer, and vendor. Department addresses are never represented as personal founder emails. Atlan's `careers@atlan.com` listing is explicitly identified as a recruitment-fraud reporting address; the UI directs applicants to Atlan's careers page instead.
 
+The current contact-type counts are: `founder_direct` 1, `careers` 5, `partnership` 1, `recruitment_contact` 1, `general` 1, `press` 1, `customer` 1, and `vendor` 1. Only the first three types are eligible for email-draft routes. The separate `founder_direct` boolean must agree with `contact_type`; it is true only for the founder entry.
+
 Each contact row stores a unique `contact_id`, a `company_id` that must exist in `STARTUPS.csv`, the address and classification, source URL and description, discovery and last-checked dates, publication/syntax/domain/mailbox statuses, founder-direct flag, and notes. The API validates required fields, supported statuses, HTTP(S) source links, dates, email syntax, contact/company consistency, and duplicate contact IDs or case-insensitive emails within a company. The two Pixxel addresses remain separate records because they are distinct listed aliases with distinct source URLs.
 
 All 12 rows are marked `publicly_listed`; all have `mailbox_unverified` and `domain_status=not_checked`. The format check is recorded as `syntax_checked`; it is not a DNS/MX or mailbox existence check. No address is marked mailbox-verified. Contact source links are displayed for users to inspect.
