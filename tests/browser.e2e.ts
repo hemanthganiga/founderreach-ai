@@ -244,6 +244,28 @@ async function main() {
     await secondPage.getByRole('button', { name: 'Outreach' }).click()
     await secondPage.getByText('Save a startup or save a draft to start tracking outreach.').waitFor()
     assert.equal(await secondPage.locator('tbody tr').count(), 0)
+    await secondPage.getByRole('button', { name: 'Profile', exact: true }).click()
+    await secondPage.getByRole('textbox', { name: /Full name/ }).fill('Test Account Two')
+    await secondPage.getByLabel('Account email').fill('two.updated@example.invalid')
+    const emailChange = secondPage.waitForResponse((response) =>
+      response.url().endsWith('/api/auth/email') && response.request().method() === 'PATCH' && response.ok())
+    const profileSave = secondPage.waitForResponse((response) =>
+      response.url().endsWith('/api/profiles') && response.request().method() === 'POST' && response.ok())
+    await secondPage.getByRole('button', { name: 'Save changes' }).click()
+    await Promise.all([emailChange, profileSave])
+    await secondPage.getByRole('button', { name: 'Settings', exact: true }).click()
+    await secondPage.getByRole('button', { name: 'Log out' }).click()
+    await secondPage.getByLabel('Email address').fill('two.updated@example.invalid')
+    await secondPage.getByLabel('Password').fill('TestPass123!')
+    const loginResponsePromise = secondPage.waitForResponse((response) =>
+      response.url().endsWith('/api/auth/login') && response.request().method() === 'POST')
+    await secondPage.locator('.auth-form').getByRole('button', { name: 'Log in' }).click()
+    const loginResponse = await loginResponsePromise
+    assert.equal(loginResponse.status(), 200, await loginResponse.text())
+    await secondPage.getByRole('button', { name: 'Dashboard', exact: true }).click()
+    await secondPage.getByRole('heading', { name: 'Welcome, Test' }).waitFor()
+    await secondPage.getByRole('button', { name: 'Outreach' }).click()
+    await secondPage.getByText('Save a startup or save a draft to start tracking outreach.').waitFor()
     await secondContext.close()
 
     await page.getByRole('button', { name: 'Open menu' }).click()
@@ -261,7 +283,8 @@ async function main() {
         'registration', 'PDF upload/extraction/review/save', 'startup search and filters',
         'matching explanation', 'founder source links', 'CSV export', 'save startup',
         'email generation/edit/copy/save', 'outreach status and follow-up date',
-        'refresh persistence', 'second-account isolation', 'mobile overflow check',
+        'refresh persistence', 'second-account isolation', 'email change and login',
+        'mobile overflow check',
       ],
       browserErrors,
       backendLogs: capturedBackendLogs.trim(),

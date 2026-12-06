@@ -3,6 +3,7 @@
 ## Candidate workflow
 
 - [x] Register and sign in with a candidate account.
+- [x] Change a synthetic account's email and verify login using the new address.
 - [x] Create and edit candidate profile details manually.
 - [x] Upload a selectable-text PDF, review extracted suggestions, and save the profile.
 - [x] Search startup records and filter by industry, location, and known stage.

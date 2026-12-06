@@ -55,7 +55,7 @@ The existing application already had a React single-page interface, Express API,
 ## G. Tests
 
 - `npm test`: passed, 9 tests (resume parsing, matching, email generation, API persistence/validation/account isolation).
-- `npm run test:e2e`: passed the local synthetic-account workflow: registration, PDF upload/extraction/review/save, startup search/filter, matching, founder sources, CSV export, saved startup, email generate/edit/copy/save, outreach update, settings preference persistence, refresh persistence, second-account isolation, and mobile overflow check.
+- `npm run test:e2e`: passed the local synthetic-account workflow: registration, email change and login using the new address, PDF upload/extraction/review/save, startup search/filter, matching, founder sources, CSV export, saved startup, email generate/edit/copy/save, outreach update, settings preference persistence, refresh persistence, second-account isolation, and mobile overflow check.
 - Browser console/page errors: none. Backend log: startup message only; no request errors.
 - Mobile viewport: 390px content width in a 390px viewport; no horizontal overflow.
 - `npm run build`: passed TypeScript and Vite production build.
