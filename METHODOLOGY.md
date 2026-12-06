@@ -1,35 +1,51 @@
-# 1. Approach
+# FounderReach AI methodology
 
-FounderReach AI solves the problem of discovering relevant Indian startups and preparing careful, personalised outreach. The application combines a transparent demo startup dataset, explainable rule-based matching, a candidate profile, a draft-only email workspace and an outreach tracker.
+## Product workflow
 
-# 2. Data sourcing
+Candidates can enter a profile manually or select a PDF resume. PDF.js extracts selectable text in the browser; conservative rules suggest fields such as name, email, phone, education, skills, projects, and explicitly labelled roles or employers. Suggestions are marked as resume-derived and require review. The parser does not perform OCR or infer missing experience.
 
-The included `STARTUPS.csv` contains six clearly marked demo records: Sarvam AI, Razorpay, Groww, Swiggy, Fractal and Zerodha. The records use public company websites and public LinkedIn company pages as source URLs. No public business email is included, and no email verification status is claimed. The project does not claim to have scraped, crawled or independently verified every hiring detail. The user can export the CSV and replace or extend it with their own sourced records.
+The application loads its startup records from [`STARTUPS.csv`](./STARTUPS.csv), ranks them with explainable rules, displays available founder and source information, and generates an editable draft. Drafts are templates populated only with the candidate's saved fields and known company information. There is no generative AI API. Email is never sent by the application. The test-email action opens the candidate's mail application addressed only to their account email, which is not independently verified by this prototype.
 
-# 3. Email-finding method
+## Startup and founder sourcing
 
-The recommended manual method is to: (1) check an official company website and press or careers page, (2) use only publicly listed business contact information, (3) inspect public founder profiles, (4) research domain-based patterns, and (5) confirm domain/MX records where appropriate. An MX result does not prove that a mailbox exists. Reputable paid verification services may offer delivery-risk estimates, but no paid service was used here. Estimated free research cost is approximately INR 0; paid verification estimates commonly range from USD 0.01 to USD 0.10 per address, subject to provider pricing. Actual development or verification spend is INR 0.
+The current dataset is intentionally small: six company records with source URLs. The checked URLs are official company pages:
 
-# 4. Matching and personalisation
+- Skyroot Aerospace: `https://www.skyroot.in/about`
+- Qure.ai: `https://www.qure.ai/about-us`
+- Atlan: `https://atlan.com/about/`
+- Pixxel: `https://www.pixxel.space/about-us`
+- Sarvam AI: `https://www.sarvam.ai/`
+- Agnikul Cosmos: `https://agnikul.in/`
 
-Matching is deterministic and explainable. The current UI shows source-data match scores between 79 and 96. These scores are based on weighted product factors such as technical skill overlap, industry relevance, location preference and role suitability. The implementation should be interpreted as a demonstration of ranking logic, not a machine-learning model. Email text is assembled only from fields present in the candidate and startup records. It never invents achievements, relationships or founder activity.
+Each row has a last-checked date. Founder names and individual profiles are included only where a source was available; unknowns remain blank. Company and founder facts can change and should be rechecked before reuse. This is a manually curated dataset, not a discovery crawler, and it does not yet meet the desired 10–15 record target.
 
-# 5. Tools and AI used
+## Contact discovery and verification
 
-The user interface uses React 19, TypeScript and Vite. Icons come from Lucide React and charts use lightweight CSS visualisations. PDF tooling dependencies are present for future resume parsing. There is no external AI API and no API key requirement. Personalisation currently uses transparent templates and structured rule-based matching rather than a generative model.
+No public founder email is currently included. The UI distinguishes contact availability and verification status; a blank address is not a discovered contact. The application does not guess email patterns, scrape profiles, bypass access controls, or perform SMTP/mailbox checks.
 
-# 6. Tech stack and architecture
+A future manual research workflow should use official company contact pages, publicly published professional details, and source URLs for each claim. Verification should be recorded as separate evidence levels: syntax checked, domain/MX checked, mailbox verification unavailable, publicly confirmed, or unknown. An MX record only establishes that a domain accepts mail routing; it does not prove a specific mailbox exists. No verification level should be claimed without recording the method, source, and check date.
 
-The frontend is a responsive single-page application with account-namespaced localStorage for demo preferences and draft state. An Express server provides a health endpoint, startup filtering, password-hashed account registration, signed-token authentication and JSON-backed profile/draft storage. The Render Blueprint serves the built frontend and API from one Node service and generates a JWT secret during deployment. Its free filesystem is ephemeral, so the prototype is unsuitable for durable or real personal data until migrated to a persistent, access-controlled database. The documented data model would include Users, CandidateProfiles, Skills, Projects, Startups, Founders, FounderContacts, Matches, EmailDrafts and OutreachRecords.
+## Matching and email personalization
 
-# 7. Costs
+The match score compares candidate-listed skills, interests, and preferred roles to the startup's industry and description using case-insensitive text overlap. It is a transparent heuristic, not a learned model, and does not yet rank individual founders or use location, education, or experience as match signals. Match explanations show each overlapping signal type; a zero score means no included text overlap was found, not that the candidate is unsuitable. Location and known funding-stage filters narrow the sourced startup list but do not change match scores. There are no verified role requirements in the current dataset, so the app does not label unmatched profile skills as deficiencies.
 
-Development cost for this prototype: INR 0 in paid tools and subscriptions. Hosting cost: INR 0 when run locally or deployed to a free static/frontend service. External AI cost: INR 0 because no paid model is used. Estimated cost per 1,000 free manual founder searches is INR 0. Estimated cost for a paid verifier is provider-dependent, but the documentation does not assume a specific package or claim that a check was performed.
+Professional, warm, and concise templates use available candidate and company fields. They do not claim a relationship, achievement, vacancy, or founder activity that is absent from the data. The user must review every draft.
 
-# 8. Limitations and trade-offs
+## Technology and cost
 
-Resume extraction, relational migrations and live email verification are not implemented in the starter prototype. Real public company data may change, and the six displayed records are not a complete or continuously verified Indian startup database. Local JSON storage is suitable for a demo but not concurrent production use; the free hosting filesystem is temporary. Do not enter real personal data until persistent secure storage is configured. No emails are sent and no verification claim is made.
+The project uses React, TypeScript, Vite, Express, PDF.js, and local CSV/JSON storage. No paid API key or external AI service is required. Current external service spend is INR 0. For 1,000 records, software/provider spend can remain INR 0 with manual sourcing and review, but researcher time is not free and is not estimated here. No paid email verifier was used, so no per-address verification price or delivery rate is claimed.
 
-# 9. Beyond the product
+## Architecture and security
 
-The next phase is to add secure authentication, Prisma or SQLite persistence, resumable PDF parsing, CSV import validation, real matching tests, a founder contact research workflow, and an explicit test-send configuration that only accepts a confirmed user-owned address. Production use would also require consent, anti-abuse controls, rate limiting, audit logs, data retention rules and periodic source verification.
+The SPA calls an Express API. The API reads startup records from CSV and stores account, profile, draft, and outreach data in a local JSON file. Passwords are bcrypt-hashed, private routes require a signed token, and records are filtered by user ID. Authentication throttling is in process and does not coordinate across multiple server instances.
+
+The JSON store is not suitable for concurrent or durable production use. Render's free filesystem is ephemeral. `FOUNDERREACH_DATA_DIR` can point to a persistent mounted disk on a plan that supports one, but that does not make JSON safe for concurrent production use. Account emails are changed immediately without ownership confirmation, tokens are stored in local storage, and the prototype lacks production database encryption, email recovery, comprehensive audit logs, and a retention/deletion policy. Follow-up dates are account-scoped; the notification menu reports due dates but does not send push notifications or email. Settings toggles are local browser preferences. Do not enter real or sensitive personal data. No email is sent to a founder.
+
+## Limitations and next steps
+
+1. Expand to 10–15 carefully checked startups with an explicit source for each material fact.
+2. Research founder contacts manually and record evidence without guessing or claiming mailbox verification.
+3. Improve resume parsing for varied PDF layouts and add OCR only with clear privacy and consent handling.
+4. Add email ownership verification and secure recovery.
+5. Replace JSON persistence with a managed database, migrations, backups, access controls, and a deletion policy.
+6. Migrate to a managed, backed-up database. The automated browser workflow currently covers the product's local demo path but is not run as part of Render deployment.

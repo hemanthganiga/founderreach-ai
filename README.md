@@ -1,108 +1,99 @@
 # FounderReach AI
 
-FounderReach AI is a responsive startup discovery and personalised outreach workspace for Indian startups. It is an original interview assignment prototype: no external AI API or real email sending is required.
+FounderReach AI is a prototype for discovering Indian technology startups, explaining candidate-to-company matches, preparing editable outreach drafts, and tracking outreach. It uses a small source-linked CSV dataset and deterministic rules; it does not send emails or use a paid AI API.
 
-## Features
+## What works
 
-- Candidate profile and resume-upload interface
-- Six-record, clearly labelled demo startup dataset
-- Industry search and filters
-- Deterministic, explainable startup match scores
-- Saved-startup workflow
-- Rule-based personalised email draft generator
-- Editable email preview and copy/save actions
-- Outreach status tracker
-- Analytics and outreach funnel
-- CSV export and import-ready data format
-- Express API with local JSON persistence
+- Account signup/login and account-scoped profile, draft, and outreach records.
+- Manual candidate profiles plus in-browser PDF text extraction with reviewable suggestions.
+- Startup search, source links, founder details where known, and honest contact/verification labels.
+- Explainable rule-based match scores, with skill, interest, and role overlap reasons.
+- Search/filter by industry, known location, and known funding stage.
+- Professional, warm, and concise editable email drafts using only supplied candidate fields and sourced company facts.
+- Saved companies, draft editing, status tracking, analytics, and CSV export.
+- Per-record follow-up dates saved with outreach status.
+- Test-email handoff opens the user's mail application addressed only to the account email. The user must review and send it; the server does not send mail.
 
-## Tech stack
+PDFs are parsed in the browser and are not uploaded to the API. Scanned/image-only PDFs need OCR and are not supported. Extraction is heuristic: review and edit suggestions before saving.
 
-- React 19
-- TypeScript
-- Vite
-- Lucide React
-- Express 5
-- Node JSON file storage
-- Zod and bcrypt/jsonwebtoken dependencies available for a future secure backend
+## Data quality
 
-## Architecture
+[`STARTUPS.csv`](./STARTUPS.csv) is the application's only startup source. It currently has six source-linked records, not the target 10–15. Unknown facts are blank, and no founder email is listed as found or verified. Three records do not yet have a source-confirmed founder name. All contact verification states remain unknown/not checked. Do not treat the current dataset as a comprehensive or continuously verified directory.
 
-The React SPA is responsible for dashboard interactions and local demo persistence. The Express API provides startup filtering and server-side profile/draft persistence. A production relational database is described in `DATABASE.md`.
+See [`METHODOLOGY.md`](./METHODOLOGY.md) for sources, ranking, cost assumptions, and limitations.
 
-## Screenshots
+## Browser-verified screenshots
 
-Add screenshots of the dashboard, discovery, email editor and outreach screens before submission.
+Captured from the built local application using a disposable synthetic candidate account. The “founder profile” image is the source-linked founder section on a startup card; there is no separate founder profile route.
 
-## Installation
+| Dashboard | Startup discovery |
+| --- | --- |
+| ![Dashboard](./public/screenshots/dashboard.png) | ![Startup discovery](./public/screenshots/startup-discovery.png) |
+
+| Match results | Founder details and sources |
+| --- | --- |
+| ![Match results](./public/screenshots/match-results.png) | ![Founder details](./public/screenshots/founder-profile-card.png) |
+
+| Email editor | Outreach tracker |
+| --- | --- |
+| ![Email editor](./public/screenshots/email-editor.png) | ![Outreach tracker](./public/screenshots/outreach-tracker.png) |
+
+![Responsive mobile analytics view](./public/screenshots/mobile-analytics.png)
+
+## Stack
+
+- React, TypeScript, Vite, and Lucide React
+- Express 5 API
+- JSON file persistence for the prototype
+- PDF.js for in-browser PDF text extraction
+- bcryptjs and signed JWTs for account authentication
+
+## Run locally
+
+Requires a current Node.js LTS release and npm.
 
 ```powershell
-cd "D:\full stack web site\founderreach-ai"
 npm install
+cp .env.example .env
 ```
 
-## Environment setup
+Set a long, random `JWT_SECRET` in `.env` before using accounts. For local development, the API defaults to `http://localhost:4174`; Vite proxies `/api` requests to it. `FOUNDERREACH_DATA_DIR` selects a writable JSON storage directory; the example uses the repository's ignored `data` folder.
 
-Copy `.env.example` to `.env` and update values if needed:
-
-```text
-PORT=4174
-JWT_SECRET=replace-with-a-long-random-secret
-CORS_ORIGIN=http://localhost:5173
-```
-
-Do not commit `.env`.
-
-## Running the frontend
+In separate terminals:
 
 ```powershell
+npm run dev:server
 npm run dev
 ```
 
 Open `http://localhost:5173`.
 
-## Running the backend
+## Validate
 
 ```powershell
-npm run dev:server
-```
-
-The API runs on `http://localhost:4174`. See `API.md`.
-
-## Building
-
-```powershell
-npm run build
-npm start
-```
-
-After building, `npm start` serves the frontend from `dist` and exposes the API.
-
-## Database setup
-
-The starter backend creates `data/founderreach.json` automatically. The file is ignored by Git. `DATABASE.md` contains the planned relational schema.
-
-## Testing
-
-```powershell
-npm run build
+npm test
 npm run lint
+npm run build
 ```
 
-Build and lint results should be recorded in the final submission report. Manually verify profile editing, startup search, saving, email generation, status updates and responsive views.
+For the full local browser workflow and screenshots, install Chromium once and run:
 
-## Data and safety
+```powershell
+npx playwright install chromium
+npm run build
+npm run test:e2e
+```
 
-Six real company names are included as a small public-source demo dataset. Startup records are labelled as demo data, and no public emails or verification results are invented. The app never sends real outreach. For test sending, only a separately configured service and a confirmed user-owned test address may be used.
+The browser test creates disposable accounts and temporary JSON data, then removes the temporary database. Screenshots are saved in `public/screenshots/`.
+
+## API and storage
+
+See [`API.md`](./API.md) for endpoints and [`DATABASE.md`](./DATABASE.md) for the JSON structure. User records are stored in `founderreach.json` under `FOUNDERREACH_DATA_DIR`, or in `data/` by default. This is demo-grade synchronous file storage, not a concurrent production database. A persistent mounted disk can be selected with `FOUNDERREACH_DATA_DIR`, but the current Render free service has ephemeral storage; records can be lost on restart or redeploy.
+
+## Security and privacy limits
+
+Passwords are hashed and private API records are scoped to the authenticated user. Authentication attempts are rate-limited in process. However, this prototype does not verify account-email ownership, stores JWTs in browser local storage, has no durable encrypted database or recovery flow, and does not provide production-grade auditing or retention controls. Use synthetic data only until those limitations are addressed and persistent storage is configured. Never commit `.env` or `data/founderreach.json`.
 
 ## Deployment
 
-This project includes a Render Blueprint in `render.yaml`. To deploy:
-
-1. Push this project to a GitHub repository.
-2. Sign in to Render and choose **New → Blueprint**.
-3. Connect the repository and deploy the `render.yaml` service.
-4. Render generates `JWT_SECRET` automatically; never replace it with a public value.
-5. Open the Render URL and create a user account.
-
-The frontend and API are served from one Node service, so no separate frontend URL or CORS setting is needed. The free service uses an ephemeral filesystem: account and draft records may be lost when the service restarts or redeploys. This is a demo deployment, not suitable for storing real personal data. Add a persistent, access-controlled database before using it with real users. Passwords are hashed, and profile/draft API routes require a signed login token.
+The Render Blueprint is in [`render.yaml`](./render.yaml). Connect the repository in Render and deploy the Blueprint; it builds with `npm install --include=dev && npm run build` and starts with `npm start`. Render generates `JWT_SECRET`; the SPA uses same-origin `/api` requests, so no production API URL or CORS origin is required. The free service has ephemeral storage and is for demonstration only. For a paid Render service with a persistent disk, mount the disk (for example at `/var/data`) and set `FOUNDERREACH_DATA_DIR=/var/data`; JSON storage still is not safe for multi-instance production use. Do not use the free deployment to store real personal information.

@@ -1,47 +1,64 @@
 # FounderReach API
 
-Base URL: `http://localhost:4174`
+Local base URL: `http://localhost:4174`. All private routes require `Authorization: Bearer <token>`. Errors return JSON such as `{ "error": "..." }`. Write requests require a JSON object body; malformed JSON and missing/non-object bodies return `400`. Request bodies are JSON.
 
-## Health
+## Public routes
 
-`GET /api/health`
+### `GET /api/health`
 
-Returns service status and confirms that the demo data source is local.
+Returns `{ "status": "ok", "dataSource": "STARTUPS.csv", "startupCount": 6 }`.
 
-## Startups
+### `GET /api/startups`
 
-`GET /api/startups?industry=Fintech&search=razorpay`
+Optional query parameters:
 
-- `industry` optional case-insensitive filter
-- `search` optional text filter
-- Response: `{ items: Startup[], count: number }`
+- `search`: case-insensitive search across company, industry, location, description, and founder names.
+- `industry`: case-insensitive industry substring.
 
-## Candidate profile
+Returns `{ "items": Startup[], "count": number }`. Each startup includes company source, founder source, contact status, email verification status, and last-checked date fields. Unknown values may be empty.
 
-`POST /api/profiles`
+### `POST /api/auth/register`
 
-```json
-{
-  "name": "Aarav Sharma",
-  "email": "aarav@example.com",
-  "skills": ["Python", "Machine Learning"]
-}
-```
+Body: `{ "name": string, "email": string, "password": string }`. Password must be at least 8 characters. Returns `201` with `{ "token": string, "user": { "id", "name", "email" } }`.
 
-Validation:
-- `name` is required
-- `email`, when supplied, must match a basic email pattern
-- `skills`, when supplied, must be an array
+### `POST /api/auth/login`
 
-## Email draft
+Body: `{ "email": string, "password": string }`. Returns `{ "token": string, "user": ... }`.
 
-`POST /api/drafts`
+### `PATCH /api/auth/email` (authenticated)
 
-```json
-{
-  "startupId": 1,
-  "content": "Draft email content"
-}
-```
+Body: `{ "email": string }`. Updates the account email immediately and returns a replacement session/token. The prototype does not verify ownership of the new address.
 
-Both fields are required. The server never sends email.
+## Private routes
+
+### `GET /api/profiles`
+
+Returns `{ "profile": CandidateProfile | null }` for the authenticated account.
+
+### `POST /api/profiles`
+
+Creates or replaces the account's profile. Fields: `name` (required), `contactEmail`, `phone`, `education`, `college`, `graduationYear`, `experience`, `previousCompanies`, `jobTitles`, `skills`, `projects`, `interests`, `preferredRoles`, `locations`, and optional `provenance`. Text values are bounded; list fields must be arrays of strings. Returns the saved profile.
+
+### `GET /api/drafts`
+
+Returns `{ "items": Draft[] }` for the authenticated account.
+
+### `POST /api/drafts`
+
+Body: `{ "startupId": string, "content": string }`. Saves/replaces a draft for the account and startup. The server does not send email.
+
+### `GET /api/outreach`
+
+Returns `{ "items": OutreachRecord[] }` for the authenticated account, joined with the corresponding startup.
+
+### `PUT /api/outreach/:startupId`
+
+Body: `{ "status": string, "nextFollowUpAt"?: "YYYY-MM-DD" | "" | null }`. Accepted statuses: `Recommended`, `Saved`, `Draft`, `Test sent`, `Contacted`, `Follow-up due`, `Replied`, `Rejected`, `Archived`. A status-only update preserves an existing follow-up date; an empty or null date clears it.
+
+### `DELETE /api/outreach/:startupId`
+
+Removes that account's outreach record for the startup. Returns `204`.
+
+## Persistence
+
+Private data is stored in `founderreach.json` under `FOUNDERREACH_DATA_DIR`; by default it is `data/founderreach.json`, ignored by Git. Set `FOUNDERREACH_DATA_DIR` to a persistent mounted disk path if the hosting plan provides one. The JSON implementation is still prototype-only and does not support safe concurrent writes. Render's free filesystem is not durable. See [`DATABASE.md`](./DATABASE.md).

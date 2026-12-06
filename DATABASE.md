@@ -1,40 +1,49 @@
-# Database schema
+# Data storage
 
-The prototype stores records in `data/founderreach.json` behind the Express API. The proposed production schema is:
+## Current implementation
 
-```text
-User
-  id, name, email, passwordHash, createdAt
+`STARTUPS.csv` is the canonical startup dataset. It includes a company source URL, optional founder-specific source, contact availability, verification status, and last-checked date. Blank values mean the fact is not available in the current record; they are not inferred.
 
-CandidateProfile
-  id, userId, fullName, phone, college, graduationYear, resumePath,
-  preferredRole, preferredLocation, workPreference
+The Express API stores account data in `founderreach.json` in the directory set by `FOUNDERREACH_DATA_DIR`. If unset, it uses the ignored local file `data/founderreach.json`:
 
-Skill
-  id, profileId, name
-
-Project
-  id, profileId, name, description, githubUrl
-
-Startup
-  id, name, website, industry, headquarters, foundedYear, stage,
-  careersUrl, linkedinUrl, sourceUrl, lastVerifiedAt, demoData
-
-Founder
-  id, startupId, name, designation, linkedinUrl, professionalBackground
-
-FounderContact
-  id, founderId, email, verificationStatus, sourceUrl
-
-MatchResult
-  id, profileId, startupId, score, reasonsJson
-
-EmailDraft
-  id, profileId, startupId, subject, content, tone, status, updatedAt
-
-OutreachRecord
-  id, profileId, startupId, founderContactId, status,
-  nextFollowUpAt, notes
+```json
+{
+  "users": [
+    { "id": "…", "name": "…", "email": "…", "passwordHash": "…", "createdAt": "…" }
+  ],
+  "profiles": [
+    { "id": "…", "userId": "…", "name": "…", "skills": [], "provenance": {}, "updatedAt": "…" }
+  ],
+  "drafts": [
+    { "id": "…", "userId": "…", "startupId": "…", "content": "…", "status": "Draft", "updatedAt": "…" }
+  ],
+  "outreach": [
+    { "id": "…", "userId": "…", "startupId": "…", "status": "Saved", "nextFollowUpAt": "YYYY-MM-DD", "updatedAt": "…" }
+  ]
+}
 ```
 
-No email in the current dataset is claimed verified.
+Passwords are stored as bcrypt hashes. Profile, draft, and outreach operations filter by the authenticated user ID. Do not commit this file or use it for production data.
+
+## Limitations
+
+JSON file storage is synchronous, does not support safe concurrent writes across instances, and has no migrations or backups. Render's free filesystem is ephemeral, so data may disappear after restart or redeployment. Use a persistent database before storing real personal information.
+
+## Production relational model (proposal)
+
+```text
+User(id, name, email, passwordHash, createdAt)
+CandidateProfile(id, userId, fullName, phone, education, college,
+                 graduationYear, experience, provenanceJson, updatedAt)
+ProfileListItem(id, profileId, category, value)
+Startup(id, name, website, industry, headquarters, foundedYear, stage,
+        description, sourceUrl, lastCheckedAt, isDemo)
+Founder(id, startupId, name, role, profileUrl, sourceUrl, lastCheckedAt)
+FounderContact(id, founderId, email, status, verificationLevel,
+               sourceUrl, checkedAt)
+MatchResult(id, userId, startupId, score, reasonsJson, createdAt)
+EmailDraft(id, userId, startupId, content, status, updatedAt)
+OutreachRecord(id, userId, startupId, status, updatedAt)
+```
+
+The relational model is a proposal, not the current implementation. No founder email in the current CSV is marked as verified.
